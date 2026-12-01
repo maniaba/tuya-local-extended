@@ -1,0 +1,7 @@
+# Illustrative mapping. Confirm each datapoint against your physical device.
+schema_version: 1
+id: example_thermometer
+name: Example temperature and humidity mapping (unverified)
+mappings:
+  temperature: { dp: 1, scale: 0.1, unit: "°C" }
+  humidity: { dp: 2, scale: 0.1 }

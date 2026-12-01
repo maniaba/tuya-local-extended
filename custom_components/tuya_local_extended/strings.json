@@ -1,0 +1,224 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Register a sleeping device",
+        "menu_options": {
+          "add_sleeping": "Add new sleeping device",
+          "extend_existing": "Transfer existing Tuya Local device"
+        }
+      },
+      "extend_existing": {
+        "title": "Transfer a device",
+        "description": "Choose a disabled, unloaded standalone Tuya Local entry. The companion creates its own entities.",
+        "data": {
+          "upstream_entry": "Existing Tuya Local entry"
+        }
+      },
+      "connection": {
+        "title": "Local connection",
+        "description": "Enter the device connection details. When editing, leave the local key empty to keep the saved key.",
+        "data": {
+          "name": "Device name",
+          "device_id": "Tuya device ID",
+          "host": "IPv4 address or hostname",
+          "local_key": "Local key",
+          "protocol": "Tuya protocol",
+          "product_id": "Product ID (optional)"
+        }
+      },
+      "profile": {
+        "title": "Select a sensor mapping",
+        "description": "Confirm the profile against your sensor. Profile suggestions from matching local DPS and the supplied product ID: {profile_suggestions}. Profile loading issues: {profile_errors}.",
+        "data": {
+          "profile_id": "Sensor profile"
+        }
+      },
+      "mapping": {
+        "title": "Map individual datapoints",
+        "description": "Enter only confirmed datapoint IDs. A numeric measurement equals raw value multiplied by its scale. Leave unused IDs blank.",
+        "data": {
+          "temperature": "Temperature DPS",
+          "temperature_scale": "Temperature scale",
+          "temperature_unit": "Temperature unit",
+          "humidity": "Humidity DPS",
+          "humidity_scale": "Humidity scale",
+          "battery": "Battery percentage DPS",
+          "battery_scale": "Battery percentage scale",
+          "battery_status": "Battery status DPS",
+          "battery_choices": "Battery states (comma separate)",
+          "low_battery": "Low battery boolean DPS"
+        }
+      },
+      "sleep_settings": {
+        "title": "Sleep and connection settings",
+        "description": "Measurements expire after the configured maximum age, even when the device has stopped responding.",
+        "data": {
+          "enabled": "Enable local communication",
+          "sleep_timeout": "Maximum measurement age (seconds)",
+          "connection_timeout": "Local connection timeout (seconds)",
+          "reconnect_min_interval": "Minimum time between attempts (seconds)",
+          "reconnect_max_interval": "Maximum retry delay (seconds)",
+          "preserve_last_state": "Keep measurements during sleep",
+          "restore_last_state": "Restore measurements after restart",
+          "wake_on_discovery": "Attempt a connection when local discovery sees the device",
+          "allow_offline_setup": "Allow saving without a verified local measurement"
+        }
+      },
+      "verification": {
+        "title": "Verify local communication",
+        "description": "If possible, briefly wake the sensor using its documented procedure. Holding the pairing button may reset its local key.",
+        "menu_options": {
+          "test_connection": "Test local connection",
+          "save_offline": "Set up without a connection test"
+        }
+      },
+      "confirm": {
+        "title": "Connection result",
+        "description": "{verification}\n\nProfile suggestions: {suggestions}.",
+        "data": {
+          "action": "Continue"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "already_in_progress": "A setup flow for this device is already in progress.",
+      "no_importable_entries": "Disable the existing standalone Tuya Local entry and wait for it to unload, then start the transfer again.",
+      "ownership_conflict": "A Tuya Local entry still owns the device or the gateway. Disable and unload it before using the companion.",
+      "upstream_compatibility": "The installed Tuya Local version or communication library has not been validated for coexistence."
+    },
+    "error": {
+      "invalid_name": "Enter a name with 1 to 100 characters.",
+      "invalid_device_id": "Enter a valid Tuya device ID.",
+      "invalid_key": "Enter a 16-character Tuya local key.",
+      "invalid_host": "Enter a unicast IPv4 address or hostname.",
+      "invalid_protocol": "Choose a supported protocol version.",
+      "invalid_product_id": "Enter a valid product ID or leave it blank.",
+      "invalid_mapping": "Enter distinct DPS IDs between 1 and 255 and valid scales, units or battery choices.",
+      "invalid_backoff": "The maximum retry delay must be at least the minimum delay.",
+      "invalid_timeout": "Enter a measurement age between 300 and 86400 seconds.",
+      "invalid_connection_timeout": "Enter a connection timeout between 0.5 and 10 seconds.",
+      "invalid_settings": "Some settings are invalid. Review the options.",
+      "timeout": "The device did not respond. It may be sleeping or unreachable on the network.",
+      "unreachable": "The TCP connection failed. Check the address and test during a wake window.",
+      "authentication": "Local authentication failed. Check the local key.",
+      "protocol": "The device did not answer using the selected protocol.",
+      "key_or_protocol": "Local verification failed. The local key or protocol version may be incorrect.",
+      "no_dps": "The local response did not provide any DPS.",
+      "profile_mismatch": "The response did not provide valid values for every selected datapoint.",
+      "device_busy": "Another connection test or config entry is using this device.",
+      "transport": "The local connection failed. Check the address and try again during a wake window."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sleep and connection settings",
+        "description": "Measurements expire after the configured maximum age, even when the device has stopped responding.",
+        "data": {
+          "enabled": "Enable local communication",
+          "sleep_timeout": "Maximum measurement age (seconds)",
+          "connection_timeout": "Local connection timeout (seconds)",
+          "reconnect_min_interval": "Minimum time between attempts (seconds)",
+          "reconnect_max_interval": "Maximum retry delay (seconds)",
+          "preserve_last_state": "Keep measurements during sleep",
+          "restore_last_state": "Restore measurements after restart",
+          "wake_on_discovery": "Attempt a connection when local discovery sees the device",
+          "allow_offline_setup": "Allow saving without a verified local measurement"
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Enter a name with 1 to 100 characters.",
+      "invalid_device_id": "Enter a valid Tuya device ID.",
+      "invalid_key": "Enter a 16-character Tuya local key.",
+      "invalid_host": "Enter a unicast IPv4 address or hostname.",
+      "invalid_protocol": "Choose a supported protocol version.",
+      "invalid_product_id": "Enter a valid product ID or leave it blank.",
+      "invalid_mapping": "Enter distinct DPS IDs between 1 and 255 and valid scales, units or battery choices.",
+      "invalid_backoff": "The maximum retry delay must be at least the minimum delay.",
+      "invalid_timeout": "Enter a measurement age between 300 and 86400 seconds.",
+      "invalid_connection_timeout": "Enter a connection timeout between 0.5 and 10 seconds.",
+      "invalid_settings": "Some settings are invalid. Review the options.",
+      "timeout": "The device did not respond. It may be sleeping or unreachable on the network.",
+      "unreachable": "The TCP connection failed. Check the address and test during a wake window.",
+      "authentication": "Local authentication failed. Check the local key.",
+      "protocol": "The device did not answer using the selected protocol.",
+      "key_or_protocol": "Local verification failed. The local key or protocol version may be incorrect.",
+      "no_dps": "The local response did not provide any DPS.",
+      "profile_mismatch": "The response did not provide valid values for every selected datapoint.",
+      "device_busy": "Another connection test or config entry is using this device.",
+      "transport": "The local connection failed. Check the address and try again during a wake window."
+    }
+  },
+  "issues": {
+    "upstream_compatibility": {
+      "title": "Tuya Local coexistence is unvalidated",
+      "description": "The installed Tuya Local version or TinyTuya communication library has not been validated with this release. Companion setup is paused. Check the compatibility matrix before reloading the companion entry."
+    },
+    "ownership_conflict": {
+      "title": "Another Tuya Local entry owns this device",
+      "description": "The companion has paused local communication. Disable and unload the matching Tuya Local entry to hand over ownership, or disable the companion entry to keep using Tuya Local."
+    }
+  },
+  "exceptions": {
+    "invalid_settings": {
+      "message": "Some settings are invalid. Review the options."
+    },
+    "device_busy": {
+      "message": "Another connection test or config entry is using this device."
+    },
+    "upstream_compatibility": {
+      "message": "The installed Tuya Local version or TinyTuya communication library has not been validated with this release. Companion setup is paused. Check the compatibility matrix before reloading the companion entry."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperature"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "battery_status": {
+        "name": "Battery status"
+      },
+      "last_report": {
+        "name": "Last local report"
+      },
+      "last_connection": {
+        "name": "Last verified local contact"
+      },
+      "connection_state": {
+        "name": "Connection state"
+      },
+      "sleep_timeout": {
+        "name": "Measurement timeout"
+      },
+      "last_ip": {
+        "name": "Last verified address"
+      },
+      "validated_protocol": {
+        "name": "Validated protocol"
+      },
+      "failed_connections": {
+        "name": "Failed attempts"
+      },
+      "last_error": {
+        "name": "Last communication error"
+      }
+    },
+    "binary_sensor": {
+      "low_battery": {
+        "name": "Low battery"
+      },
+      "data_stale": {
+        "name": "Data stale"
+      }
+    }
+  }
+}

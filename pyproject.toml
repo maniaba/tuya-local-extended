@@ -1,0 +1,52 @@
+[project]
+name = "tuya-local-extended"
+version = "0.1.0a1"
+description = "A Home Assistant companion for sleeping Tuya Wi-Fi sensors"
+requires-python = ">=3.14.2"
+readme = "README.md"
+license = "MIT"
+
+[project.urls]
+Repository = "https://github.com/maniaba/tuya-local-extended"
+Issues = "https://github.com/maniaba/tuya-local-extended/issues"
+
+[dependency-groups]
+metadata = [
+  "awesomeversion==25.8.0",
+  "packaging==26.4",
+  "PyYAML==6.0.3",
+]
+tooling = [
+  {include-group = "metadata"},
+  "mypy==2.4.1",
+  "pytest-cov==7.1.0",
+  "pytest-mock==3.15.1",
+  "ruff==0.17.6",
+  "types-PyYAML==6.0.12.20261122",
+]
+dev = [
+  {include-group = "tooling"},
+  "pytest-homeassistant==2026.11.3",
+  "tinytuya==1.21.2",
+]
+
+[tool.pytest.ini_options]
+addopts = "-p no:respx"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["A", "B", "E4", "E7", "E9", "F", "W"]
+
+[tool.mypy]
+python_version = "3.14"
+ignore_missing_imports = true
+follow_imports = "silent"
+warn_unused_ignores = true
+disallow_untyped_defs = true

@@ -12,7 +12,7 @@ The config flow can save a standalone sensor entry before its first successful l
 | All previously visible DPS expire | `stale` | The independent timer publishes unavailability even when no network activity occurs. A single DP can become unavailable while another remains fresh. |
 | Verified recovery with mapped DPS | `awake` | Only reported DPS become fresh. A dry or partial response lets other DPS age normally. |
 | Authentication failure | `authentication_error` | Measurements become unavailable. Historical values keep their timestamps. Periodic retries use the configured maximum delay. |
-| Protocol or ambiguous key/version rejection | `unsupported_protocol` | Measurements become unavailable. The error category still distinguishes `protocol` and `key_or_protocol`. The preset protocol remains fixed while retrying. |
+| Protocol or ambiguous key/version rejection | `unsupported_protocol` | Measurements become unavailable. The error category still distinguishes `protocol` and `key_or_protocol`. The preset protocol remains fixed while retrying. Later timeouts preserve this error until a verified local contact or reconfiguration. |
 | Communication disabled in options | `disabled` | Measurements are unavailable and the manager starts no probes. |
 | Tuya Local still owns this physical device ID | `ownership_conflict` | Probes pause, pending results are discarded and a repair issue identifies the handoff. A completed upstream unload releases the reservation and the manager resumes. |
 | Restart or reload restores compatible samples | `sleeping` or `stale` | Reconstruct freshness from their original timestamps. With no valid cache, wait for the first report. |
