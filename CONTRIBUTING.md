@@ -28,4 +28,6 @@ Keep external source checkouts and real credentials out of tracked files. Use fa
 
 The release workflow runs CI and the compatibility matrix before publishing a release from a version tag such as `v0.1.0-alpha.1`. Set the manifest and project versions, review [the changelog](CHANGELOG.md), and rerun the release checks before pushing a tag. Build the equivalent manual-install archive locally with `python scripts/package_release.py --tag v0.1.0-alpha.1 --output-dir dist`.
 
+If the tag push does not start the Release workflow, run **Release** from `main` in GitHub Actions and enter the existing tag. CI, compatibility tests, the archive, and the release notes use the tagged checkout. The two historical Gitleaks fingerprint exceptions cover only the synthetic keys in the alpha test fixtures.
+
 HACS validation checks the public GitHub repository’s description, topics, and issue tracker. Set repository topics such as `home-assistant` and `hacs` before the first publication. [HACS publishing requirements](https://hacs.xyz/docs/publish/start/)
