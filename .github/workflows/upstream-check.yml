@@ -1,0 +1,59 @@
+name: Monitor Tuya Local releases
+
+on:
+  schedule:
+    - cron: '27 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --group metadata
+      - name: Resolve the latest stable tag to an exact commit
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/check_upstream.py --latest --github-output "$GITHUB_OUTPUT"
+      - name: Test the new stable release
+        if: steps.latest.outputs.known == 'false'
+        id: tests
+        uses: ./.github/actions/test-upstream
+        with:
+          ref: ${{ steps.latest.outputs.ref }}
+          commit: ${{ steps.latest.outputs.commit }}
+          home-assistant: ${{ steps.latest.outputs.ha }}
+      - name: Write compatibility report
+        if: always()
+        env:
+          UPSTREAM_TAG: ${{ steps.latest.outputs.tag }}
+          UPSTREAM_COMMIT: ${{ steps.latest.outputs.commit }}
+          HA_VERSION: ${{ steps.latest.outputs.ha }}
+          ALREADY_VALIDATED: ${{ steps.latest.outputs.known }}
+          RESULT: ${{ steps.tests.outcome }}
+        run: |
+          {
+            echo '## Tuya Local compatibility report'
+            if [[ -z "$UPSTREAM_TAG" ]]; then
+              echo 'The latest release could not be resolved. See the metadata step.'
+            else
+              printf '\nTuya Local `%s` at `%s` on Home Assistant `%s`.\n\n' "$UPSTREAM_TAG" "$UPSTREAM_COMMIT" "$HA_VERSION"
+              if [[ "$ALREADY_VALIDATED" == true ]]; then
+                echo 'The compatibility matrix already records this exact release.'
+              elif [[ "$RESULT" == success ]]; then
+                echo 'Candidate tests passed. Review the integration, update the matrix, and validate all target Home Assistant versions before adding support.'
+              else
+                echo 'Candidate tests failed. Review the dependency contract, config-entry ownership and discovery, and the upstream communication, switch, and config-flow logs.'
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

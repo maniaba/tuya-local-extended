@@ -1,0 +1,21 @@
+schema_version: 1
+
+upstream:
+  repository: make-all/tuya-local
+  domain: tuya_local
+
+home_assistant_targets:
+  - '2026.11.0'
+  - '2026.11.3'
+
+supported_versions:
+  - version: '2026.11.2'
+    tag: '2026.11.2'
+    commit: 9f3493f0a76384c6d2b1297bab41ac5c8cb550b8
+    home_assistant: ['2026.11.0', '2026.11.3']
+    tinytuya: '1.21.2'
+
+experimental_versions:
+  - ref: refs/heads/main
+    observed_commit: 9f3493f0a76384c6d2b1297bab41ac5c8cb550b8
+    home_assistant: ['2026.11.3']

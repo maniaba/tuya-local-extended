@@ -1,0 +1,47 @@
+name: Compatibility matrix
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --group metadata
+      - id: targets
+        run: python scripts/check_upstream.py --matrix --github-output "$GITHUB_OUTPUT"
+
+  coexistence:
+    needs: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Tuya Local ${{ matrix.ref }} on HA ${{ matrix.ha }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test-upstream
+        with:
+          ref: ${{ matrix.ref }}
+          commit: ${{ matrix.commit }}
+          home-assistant: ${{ matrix.ha }}

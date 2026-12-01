@@ -1,0 +1,24 @@
+name: Sleeping sensor report
+description: Report an installation problem or a hardware test result
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Software versions
+      description: Home Assistant, Tuya Local Extended, Tuya Local if installed
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: Device and firmware
+      description: Model if known, firmware version, protocol tested, and DPS types and values you are comfortable sharing
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: Observed behavior and steps
+      description: Include wake method, whether fresh local measurements arrived, and whether the device had internet access. Omit keys, device IDs, IP addresses, and raw captures.
+    validations:
+      required: true

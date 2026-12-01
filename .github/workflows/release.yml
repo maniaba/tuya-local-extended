@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  compatibility:
+    uses: ./.github/workflows/compatibility.yml
+
+  publish:
+    needs: [ci, compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --group metadata
+      - name: Build versioned manual-install archive
+        run: python scripts/package_release.py --tag "$GITHUB_REF_NAME" --output-dir dist
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "dist/tuya-local-extended-${GITHUB_REF_NAME#v}.zip" \
+            --verify-tag --title "Tuya Local Extended ${GITHUB_REF_NAME#v}" \
+            --notes-file CHANGELOG.md "${release_flags[@]}"

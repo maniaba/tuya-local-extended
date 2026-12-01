@@ -1,0 +1,51 @@
+name: Tuya Local coexistence tests
+description: Validate the selected Tuya Local checkout and exercise both integrations
+
+inputs:
+  ref:
+    description: Tuya Local Git ref
+    required: true
+  commit:
+    description: Expected commit for a pinned upstream release
+    required: false
+    default: ''
+  home-assistant:
+    description: Home Assistant release matching the official test framework
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: '3.14'
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        repository: make-all/tuya-local
+        path: .research/tuya-local
+        ref: ${{ inputs.commit || inputs.ref }}
+        persist-credentials: false
+    - name: Install Home Assistant test framework
+      shell: bash
+      env:
+        HA_VERSION: ${{ inputs.home-assistant }}
+      run: python -m pip install --group tooling "pytest-homeassistant[infrared]==$HA_VERSION"
+    - name: Verify the upstream checkout and install matching runtime dependencies
+      id: dependencies
+      shell: bash
+      env:
+        EXPECTED_COMMIT: ${{ inputs.commit }}
+      run: |
+        python scripts/check_upstream.py --checkout .research/tuya-local \
+          --expected-commit "$EXPECTED_COMMIT" --requirements-file "$RUNNER_TEMP/tuya-local-requirements.txt"
+        python -m pip install -r "$RUNNER_TEMP/tuya-local-requirements.txt"
+    - name: Exercise both integrations in one Home Assistant instance
+      shell: bash
+      env:
+        TUYA_LOCAL_TEST_CHECKOUT: ${{ github.workspace }}/.research/tuya-local
+      run: python -m pytest
+    - name: Run upstream communication, switch, discovery, and config flow tests
+      if: always() && steps.dependencies.outcome == 'success'
+      shell: bash
+      working-directory: .research/tuya-local
+      run: python -m pytest tests/test_device.py tests/test_switch.py tests/test_discovery.py tests/test_config_flow.py
