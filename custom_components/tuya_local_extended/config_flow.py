@@ -31,6 +31,7 @@ from .const import (
     DOMAIN,
     DPS_CAPTURE_SECONDS,
     MAX_SLEEP_TIMEOUT,
+    MIN_RECONNECT_INTERVAL,
     MIN_SLEEP_TIMEOUT,
     PROTOCOLS,
 )
@@ -58,8 +59,12 @@ _TYPES = {
     "sleep_timeout": vol.All(
         int, vol.Range(min=MIN_SLEEP_TIMEOUT, max=MAX_SLEEP_TIMEOUT)
     ),
-    "reconnect_min_interval": vol.All(int, vol.Range(min=3, max=600)),
-    "reconnect_max_interval": vol.All(int, vol.Range(min=3, max=3600)),
+    "reconnect_min_interval": vol.All(
+        int, vol.Range(min=MIN_RECONNECT_INTERVAL, max=600)
+    ),
+    "reconnect_max_interval": vol.All(
+        int, vol.Range(min=MIN_RECONNECT_INTERVAL, max=3600)
+    ),
 }
 
 

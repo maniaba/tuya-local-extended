@@ -45,7 +45,7 @@ When **Allow saving without a verified local measurement** is on, choose **Set u
 |---|---|---|
 | Maximum measurement age | 3600 seconds | Integer from 300–86400. Examples include 300, 900, 1800, 3600, 7200, 21600, 43200 and 86400. |
 | Local connection timeout | 3 seconds | 0.5–10 seconds for one probe. |
-| Minimum retry interval | 5 seconds | 3–600 seconds. Also limits discovery-triggered attempts. |
+| Minimum retry interval | 5 seconds | 1–600 seconds. Wake announcements can start a short series of probes, with a separate cooldown of at least 5 seconds. |
 | Maximum retry delay | 60 seconds | At least the minimum and at most 3600 seconds. |
 | Keep measurements during sleep | On | Preserve individually fresh values after missed or rejected probes, including ambiguous protocol errors. Confirmed authentication failures make the entities unavailable immediately. |
 | Restore after restart | On | Persist verified values and their original timestamps. |
@@ -54,6 +54,8 @@ When **Allow saving without a verified local measurement** is on, choose **Set u
 | Enable local communication | On | Applies only to this explicitly configured companion entry. |
 
 Each measurement becomes unavailable at its own deadline, including when there are no network events. A partial response renews only the datapoints actually present and valid. The timeout does not control the device's report interval or power state. After a successful measurement the companion closes the socket and waits before polling again. It uses backoff when the connection fails and can use discovery to shorten the wait.
+
+For a sensor with a short wake window whose announcements do not reach Home Assistant, try **Minimum retry interval** of 2 seconds and **Maximum retry delay** of 5 seconds on that device's entry. Both settings can go as low as 1 second if needed. Lower values send more connection attempts and can still miss a brief wake window. [Check natural wake behavior](troubleshooting.md#test-a-natural-wake).
 
 Use **Configure** for sleep settings and **Reconfigure** for credentials, address, protocol and mapping. The same device ID and role keep the same companion unique ID. Reconfiguring a role's mapping creates fresh measurement availability only after the new mapping receives data.
 

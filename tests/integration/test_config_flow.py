@@ -217,11 +217,19 @@ async def test_options_and_reconfigure_without_creating_an_entry(hass):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"enabled": False, "wake_on_discovery": False, "sleep_timeout": 900},
+        {
+            "enabled": False,
+            "wake_on_discovery": False,
+            "sleep_timeout": 900,
+            "reconnect_min_interval": 1,
+            "reconnect_max_interval": 1,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.runtime_data.settings.sleep_timeout == 900
+    assert entry.runtime_data.settings.reconnect_min_interval == 1
+    assert entry.runtime_data.settings.reconnect_max_interval == 1
     assert not entry.runtime_data.settings.enabled
 
     result = await hass.config_entries.flow.async_init(

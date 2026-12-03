@@ -29,6 +29,9 @@ from .profiles.loader import Profile
 
 _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
+WAKE_WINDOW_SECONDS = 5.0
+WAKE_RETRY_INTERVAL = 1.0
+MAX_WAKE_ATTEMPTS = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +50,15 @@ class CaptureResult:
 
     result: ProbeResult | None
     attempts: int
+
+
+@dataclass(slots=True)
+class _WakeWindow:
+    """A short read budget opened by an unauthenticated discovery hint."""
+
+    host: str
+    expires: float
+    attempts: int = 0
 
 
 def cache_store(hass: HomeAssistant, entry_id: str) -> Store[dict]:
@@ -213,10 +225,12 @@ class Manager:
         self.listeners: set[Callable[[], None]] = set()
         self.running = False
         self.conflict = False
+        self.wake_hints = 0
+        self.last_wake_hint: datetime | None = None
         self._revision = 0
-        self._last_try = float("-inf")
+        self._last_wake_hint = float("-inf")
         self._verified_host = settings.host
-        self._hint_host: str | None = None
+        self._wake_window: _WakeWindow | None = None
         self._retry: asyncio.TimerHandle | None = None
         self._expiry: asyncio.TimerHandle | None = None
         self._task: asyncio.Task[None] | None = None
@@ -298,7 +312,6 @@ class Manager:
         if self.conflict:
             self._cancel_timers()
             self.status.state = State.OWNERSHIP_CONFLICT
-            self._hint_host = None
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -315,7 +328,7 @@ class Manager:
 
     @callback
     def wake_hint(self, hint: WakeHint) -> None:
-        """Rate-limit hints, validating product metadata when both sides know it."""
+        """Queue a targeted wake probe even while an ordinary probe is active."""
         if (
             not self.running
             or self.conflict
@@ -329,14 +342,17 @@ class Manager:
             and hint.product_id != self.settings.product_id
         ):
             return
-        if (
-            self._task is not None
-            or self.hass.loop.time() - self._last_try
-            < self.settings.reconnect_min_interval
+        now = self.hass.loop.time()
+        if now - self._last_wake_hint < max(
+            WAKE_WINDOW_SECONDS, self.settings.reconnect_min_interval
         ):
             return
-        self._hint_host = hint.host
-        self._schedule(0)
+        self._last_wake_hint = now
+        self.last_wake_hint = datetime.now(UTC)
+        self.wake_hints += 1
+        self._wake_window = _WakeWindow(hint.host, now + WAKE_WINDOW_SECONDS)
+        if self._task is None:
+            self._schedule(0)
 
     @callback
     def _cancel_timers(self) -> None:
@@ -344,6 +360,7 @@ class Manager:
             if handle is not None:
                 handle.cancel()
         self._retry = self._expiry = None
+        self._wake_window = None
 
     @callback
     def _schedule(self, delay: float) -> None:
@@ -370,19 +387,29 @@ class Manager:
                 self.refresh_ownership()
                 if self.conflict:
                     return
-                host = self._hint_host or self._verified_host
-                self._hint_host = None
-                self._last_try = self.hass.loop.time()
+                now = self.hass.loop.time()
+                window = self._active_wake_window(now)
+                host = self._verified_host if window is None else window.host
+                settings = self.settings
+                if window is not None:
+                    window.attempts += 1
+                    settings = replace(
+                        settings,
+                        connection_timeout=min(
+                            settings.connection_timeout, window.expires - now
+                        ),
+                    )
                 if host == self._verified_host:
                     self.status.connecting()
                     self._publish()
-                result = await async_probe(self.hass, self.settings, host)
+                result = await async_probe(self.hass, settings, host)
                 if not self.running or revision != self._revision:
                     return
                 self.refresh_ownership()
                 if self.conflict:
                     return
                 stamp = self.hass.loop.time()
+                measured = False
                 # A candidate discovered via unauthenticated UDP must not replace
                 # the configured endpoint or change its error/availability state.
                 if result.authenticated and result.protocol == self.settings.protocol:
@@ -395,7 +422,7 @@ class Manager:
                         if suggestions:
                             self.profile_suggestions = suggestions
                     self._verified_host = host
-                    self.status.success(
+                    measured = self.status.success(
                         result.values, result.protocol, host, datetime.now(UTC), stamp
                     )
                     self._persist()
@@ -403,6 +430,20 @@ class Manager:
                     self.status.failed(
                         result.error.value if result.error else "transport", stamp
                     )
+                pending = self._wake_window
+                if (
+                    pending is not None
+                    and pending.host == host
+                    and (
+                        measured
+                        or (
+                            pending is window
+                            and result.error
+                            in (Error.AUTHENTICATION, Error.KEY_OR_PROTOCOL)
+                        )
+                    )
+                ):
+                    self._wake_window = None
                 if (
                     self.status.last_error in ("unreachable", "timeout")
                     and not self.settings.wake_on_discovery
@@ -414,18 +455,38 @@ class Manager:
         finally:
             self._task = None
             if self.running and not self.conflict:
-                delay = retry_delay(
-                    self.status.failures,
-                    self.settings.reconnect_min_interval,
-                    self.settings.reconnect_max_interval,
-                )
-                if self.status.state in (
-                    State.AWAKE,
-                    State.AUTHENTICATION_ERROR,
-                    State.UNSUPPORTED_PROTOCOL,
-                ):
-                    delay = self.settings.reconnect_max_interval
+                self._schedule_next_probe()
+
+    def _active_wake_window(self, now: float) -> _WakeWindow | None:
+        window = self._wake_window
+        if window is not None and (
+            now >= window.expires or window.attempts >= MAX_WAKE_ATTEMPTS
+        ):
+            self._wake_window = None
+        return self._wake_window
+
+    @callback
+    def _schedule_next_probe(self) -> None:
+        now = self.hass.loop.time()
+        if window := self._active_wake_window(now):
+            delay = WAKE_RETRY_INTERVAL if window.attempts else 0
+            if now + delay < window.expires:
                 self._schedule(delay)
+                return
+            self._wake_window = None
+        if self.status.state in (
+            State.AWAKE,
+            State.AUTHENTICATION_ERROR,
+            State.UNSUPPORTED_PROTOCOL,
+        ):
+            delay = self.settings.reconnect_max_interval
+        else:
+            delay = retry_delay(
+                self.status.failures,
+                self.settings.reconnect_min_interval,
+                self.settings.reconnect_max_interval,
+            )
+        self._schedule(delay)
 
     @callback
     def _expired(self) -> None:
