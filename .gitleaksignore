@@ -1,2 +1,3 @@
 60bda5ca1044a8763db4cecdc694f02e77ead535:tests/integration/test_config_flow.py:generic-api-key:18
 60bda5ca1044a8763db4cecdc694f02e77ead535:tests/unit/test_state.py:generic-api-key:21
+a9ec786deb29d69b3824152a0bb278ddb3fb7dc4:tests/unit/test_cloud_setup.py:generic-api-key:116
