@@ -20,7 +20,7 @@ tooling = [
   {include-group = "metadata"},
   "mypy==2.4.1",
   "pytest-cov==7.1.0",
-  "pytest-mock==3.15.1",
+  "pytest-mock==3.17.0",
   "ruff==0.17.6",
   "types-PyYAML==6.0.12.20261122",
 ]
