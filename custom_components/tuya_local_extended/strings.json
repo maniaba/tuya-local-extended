@@ -30,7 +30,7 @@
       },
       "profile": {
         "title": "Select a sensor mapping",
-        "description": "Choose a known profile, enter DPS IDs manually, or read the device during its wake window. Confirm the profile against your sensor. Profile suggestions from matching local DPS and the supplied product ID: {profile_suggestions}. Profile loading issues: {profile_errors}.",
+        "description": "Choose a known profile, enter DPS IDs manually, or read the device during its wake window. Confirm the profile against your sensor. Suggested mappings based on the local DPS and available product information: {profile_suggestions}. Profile loading issues: {profile_errors}.",
         "data": {
           "profile_id": "Sensor profile"
         }

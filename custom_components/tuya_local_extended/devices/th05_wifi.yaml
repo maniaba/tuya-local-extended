@@ -1,0 +1,15 @@
+# TH05 Wi-Fi report and local temperature/humidity setup:
+# https://github.com/rospogrigio/localtuya/issues/1790
+# Wi-Fi datapoint IDs in a comparable Tuya report:
+# https://github.com/Bildass/localtuya/issues/14
+# Tuya battery status enum:
+# https://developer.tuya.com/en/docs/iot/s?id=K9gf48k1c0sgo
+# Compare the suggested readings with the app or device before confirming.
+schema_version: 1
+id: th05_wifi
+name: TH05 Wi-Fi temperature and humidity
+suggest_by_mapping: true
+mappings:
+  temperature: { dp: 1, scale: 0.1, unit: "°C" }
+  humidity: { dp: 2, scale: 1 }
+  battery_status: { dp: 3, choices: [low, middle, high] }

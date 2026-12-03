@@ -15,7 +15,9 @@ Home Assistant needs internet access during this optional setup. The flow discar
 
 In **Select a sensor mapping**, choose **Read datapoints from device**. Wake the device when Home Assistant starts listening. It tries a short local read about once per second for up to 60 seconds. A captured result shows the validated protocol, the number of attempts, and the shareable DPS values.
 
-Select and copy the **Prompt for mapping help** to use it in an AI assistant of your choice. Add the simultaneous readings from the sensor display or app to help identify the datapoints and their scales. Device IDs, local keys, addresses, and arbitrary device text are omitted or redacted. Tuya Local Extended displays the prompt locally, and you choose whether to share it.
+Select and copy the **Prompt for mapping help** to use it in an AI assistant of your choice. The prompt asks for provisional DPS and scale candidates and a quick check to verify them. Add simultaneous readings from the sensor display or app when you have them. Device IDs, local keys, addresses, and arbitrary device text are omitted or redacted. Tuya Local Extended displays the prompt locally, and you choose whether to share it.
+
+If **Review suggested profiles** appears, choose it to use a ready-made mapping. For **TH05 Wi-Fi**, the profile maps DPS 1 × 0.1 in °C, DPS 2 × 1 in %, and DPS 3 to the battery status. The profile is also listed before capture for manual selection. A suggested match tells you which mappings fit the reported data types. Confirm the readings against your sensor before saving. [Wi-Fi TH05 datapoints](https://github.com/rospogrigio/localtuya/issues/1790)
 
 Choose **Continue to manual mapping** to see the captured datapoint IDs and observed values under fields with compatible types. Numeric values can appear under several roles. Confirm what each datapoint means before selecting it, and enter a scale based on the display readings. You can enter an ID manually if it was missing from that reply. If the wake window is missed, choose **Read the device again** or continue with a known mapping.
 
@@ -35,7 +37,7 @@ Enter only confirmed datapoints. Temperature can be Celsius or Fahrenheit. Humid
 
 Choose **Test local connection** and briefly wake the sensor according to its user guide. A successful test confirms that the local response contained valid values for all selected roles. A valid partial response can update matching roles during normal operation. Setup reports timeout, reachability, local authentication, protocol, no-DPS and mapping failures separately where the wire protocol provides sufficient information. Timeouts can occur during sleep or due to network filtering. Pairing mode may change the local key.
 
-When **Allow saving without a verified local measurement** is on, choose **Set up without a connection test** to save the mapping explicitly while offline. If a test captures values compatible with other profiles using the supplied product ID, the form shows them as suggestions. Following offline setup, a verified response can provide suggestions the next time you **Reconfigure**. Select and confirm any mapping change yourself.
+When **Allow saving without a verified local measurement** is on, choose **Set up without a connection test** to save the mapping explicitly while offline. If a test captures values compatible with a profile, its product identity or its opt-in DPS pattern can suggest a mapping. Following offline setup, a verified response can provide suggestions the next time you **Reconfigure**. Select and confirm any mapping change yourself.
 
 ## Sleep and reconnect settings
 

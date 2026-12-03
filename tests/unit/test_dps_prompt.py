@@ -62,7 +62,7 @@ def test_sanitization_redacts_secrets_and_unrecognized_strings():
     }
 
 
-def test_prompt_has_all_mapping_fields_and_does_not_assign_roles():
+def test_prompt_has_all_mapping_fields_and_requests_ranked_candidates():
     catalog_path = Path(dps_prompt.__file__).with_name("translations") / "en.json"
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     fields = catalog["config"]["step"]["mapping"]["data"]
@@ -74,8 +74,12 @@ def test_prompt_has_all_mapping_fields_and_does_not_assign_roles():
     assert "Display or app temperature at capture time" in prompt
     assert "Display or app humidity at capture time" in prompt
     assert "raw value multiplied by its scale" in prompt
-    assert "Never guess a datapoint or scale" in prompt
-    assert "Do not make outbound requests, run device commands" in prompt
+    assert "even if the display and model details are blank" in prompt
+    assert "**Confirmed**, **Candidate**, or **Undetermined**" in prompt
+    assert "strongest candidate and at most one meaningful alternative" in prompt
+    assert "**One check to do next**" in prompt
+    assert "do not invent device-specific documentation" in prompt
+    assert "Never request local keys" in prompt
     assert json.loads(prompt.split("```json\n", 1)[1].split("```", 1)[0]) == {
         "2": -16,
         "5": "middle",

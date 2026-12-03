@@ -267,3 +267,39 @@ async def test_changing_connection_drops_previous_capture_suggestions(
     assert fields["temperature"] is str
     assert fields["humidity"] is str
     assert not hass.config_entries.async_entries(DOMAIN)
+
+
+async def test_capture_suggests_th05_profile_for_explicit_selection(hass, monkeypatch):
+    capture = AsyncMock(
+        return_value=CaptureResult(
+            ProbeResult({"1": 235, "2": 65, "3": "middle"}, "3.4", authenticated=True),
+            1,
+        )
+    )
+    monkeypatch.setattr(Runtime, "capture", capture)
+    result = await completed_capture(hass, await open_capture(hass))
+
+    action, actions = next(
+        (marker, field)
+        for marker, field in result["data_schema"].schema.items()
+        if marker.schema == "action"
+    )
+    assert action.default() == "profile"
+    assert actions.container["profile"] == "Review suggested profiles"
+    assert "mapping" in actions.container
+
+    profile = await advance(hass, result, action="profile")
+    assert profile["step_id"] == "profile"
+    ((profile_id, candidates),) = profile["data_schema"].schema.items()
+    assert profile_id.schema == "profile_id"
+    assert profile_id.default() == "th05_wifi"
+    assert candidates.container["th05_wifi"] == (
+        "TH05 Wi-Fi temperature and humidity (suggested mapping)"
+    )
+    assert "manual" in candidates.container
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+    sleep_settings = await advance(hass, profile, profile_id="th05_wifi")
+    assert sleep_settings["step_id"] == "sleep_settings"
+    assert not hass.config_entries.async_entries(DOMAIN)
+    capture.assert_awaited_once()

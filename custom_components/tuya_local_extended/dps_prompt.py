@@ -76,7 +76,7 @@ def mapping_prompt(
     sample = json.dumps(
         {dp: sanitized[dp] for dp in sorted(sanitized, key=int)}, indent=2
     )
-    return f"""Help me identify a read-only sensor mapping for Tuya Local Extended in Home Assistant.
+    return f"""Help me fill the Manual DPS mapping form for a read-only Tuya Local Extended sensor in Home Assistant.
 
 - Sensor manufacturer and model: [fill in if known]
 - Tuya product ID from product documentation: [optional, fill in only if verified]
@@ -92,9 +92,9 @@ Sanitized DPS from one local capture:
 {sample}
 ```
 
-Identify only the roles and scales supported by these observations. Datapoint numbers, a single snapshot, and familiar enum words may be ambiguous. A redacted string carries no evidence about its value. For each field, cite the observation that confirms it or leave it blank and explain what additional observation would disambiguate it. Never guess a datapoint or scale.
+Start with a short **Try first** table, even if the display and model details are blank. For each plausible role, give the exact field values to try, the reading they produce, and one reason. Label each row **Confirmed**, **Candidate**, or **Undetermined**. Use **Confirmed** only when the supplied evidence establishes the role and, for numeric values, the scale. If the evidence is weak, give the strongest candidate and at most one meaningful alternative. Mark a field undetermined when there is no plausible candidate.
 
-Use these exact fields from **Manual DPS mapping**:
+Use these exact form fields where relevant:
 
 - Temperature DPS, Temperature scale, Temperature unit (°C or °F)
 - Humidity DPS, Humidity scale (% after scaling)
@@ -102,6 +102,6 @@ Use these exact fields from **Manual DPS mapping**:
 - Battery status DPS, Battery states (comma separate)
 - Low battery boolean DPS
 
-A numeric measurement equals the raw value multiplied by its scale. Keep a reported battery enum as an enum. Use a low-battery mapping only for a real boolean datapoint. Omit any role whose data type or meaning is unconfirmed.
+A numeric measurement equals the raw value multiplied by its scale. Rank candidates using observed data types, plausible scaled readings, and changes between samples. Common Tuya numbering is a weak clue. A verified local reply confirms receipt of data only. Label an assumed temperature unit or scale. Keep battery enums as strings and distinguish observed states from unverified ones. A boolean is required for Low battery boolean DPS. Ignore redacted values.
 
-Work from the provided observations only. Do not make outbound requests, run device commands, change settings, or transmit this sample. Do not request device IDs, local keys, network addresses, or raw captures."""
+Finish with **One check to do next**. Ask for the smallest observation that would confirm or rule out the most useful candidate, such as comparing the display and DPS values at the same time. Keep the answer practical. Work offline and do not invent device-specific documentation. Never request local keys, device IDs, network addresses, or raw captures."""
