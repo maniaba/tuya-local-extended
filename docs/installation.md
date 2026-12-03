@@ -4,14 +4,14 @@
 
 1. Open HACS and select **Custom repositories** from its menu.
 2. Enter `https://github.com/maniaba/tuya-local-extended` and select **Integration**.
-3. Choose **Download** for a first installation or **Redownload** if the repository is already installed. Under **Need a different version?**, select **v0.1.0-alpha.4**.
+3. Choose **Download** for a first installation or **Redownload** if the repository is already installed. Under **Need a different version?**, select **v0.1.0-alpha.5**.
 4. Restart Home Assistant and add **Tuya Local Extended** from **Settings → Devices & services**. [HACS custom repositories](https://www.hacs.xyz/docs/faq/custom_repositories/).
 
 See the [compatibility matrix](compatibility.md) before updating Tuya Local on a system where both are installed.
 
 ## Manual installation
 
-Use `tuya-local-extended-0.1.0-alpha.4.zip` from the release, or obtain the identical directory from a release checkout. Extract the archive so that **/config/custom_components/tuya_local_extended/manifest.json** exists. If Tuya Local is already installed, the two folders are siblings. Restart Home Assistant to load the manifest and install the TinyTuya requirement.
+Use `tuya-local-extended-0.1.0-alpha.5.zip` from the release, or obtain the identical directory from a release checkout. Extract the archive so that **/config/custom_components/tuya_local_extended/manifest.json** exists. If Tuya Local is already installed, the two folders are siblings. Restart Home Assistant to load the manifest and install the TinyTuya requirement.
 
 ## Transfer an existing device
 

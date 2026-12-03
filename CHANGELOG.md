@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.5
 
 - Retry briefly when a sleeping sensor announces itself, even if a regular probe is already running. A matching announcement can trigger up to three probes over a five-second window.
 - Allow a per-device retry delay as low as one second for sensors whose wake announcements do not reach Home Assistant. Diagnostics show when the integration accepted the most recent wake hint.
 - Accept a separately authenticated report that follows a rejected status request on the same connection. The rejection itself does not update measurements.
+
+Existing entries and their measurement expiry settings carry over from alpha.4. HACS requires Home Assistant 2026.11.0 or later. Coexistence was tested with Tuya Local 2026.11.2 on Home Assistant 2026.11.0 and 2026.11.3. Automatic reporting during a natural wake still needs verification on the physical sensor.
 
 ## 0.1.0-alpha.4
 
