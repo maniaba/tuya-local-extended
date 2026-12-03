@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Bundle a selectable TH05 Wi-Fi profile and suggest it when a verified response fits its temperature, humidity, and battery status mapping.
+- Make the DPS mapping prompt return tentative field values and a verification step even when display readings are missing.
+
 ## 0.1.0-alpha.3
 
 - Choose **Read datapoints from device** during setup to try local reads for up to 60 seconds while the sensor wakes.

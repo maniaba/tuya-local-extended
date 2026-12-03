@@ -418,7 +418,11 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
         product = self._draft.get("product_id")
         for profile_id, profile in self._profiles.items():
             if not product or not profile.products or product in profile.products:
-                choices[profile_id] = profile.name
+                choices[profile_id] = (
+                    f"{profile.name} (suggested mapping)"
+                    if profile_id in self._suggestions
+                    else profile.name
+                )
         if user_input is not None:
             choice = user_input["profile_id"]
             if choice == "manual":
@@ -433,18 +437,27 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
                     m.kind: m.as_dict() for m in profile.mappings
                 }
             return await self._mapping_ready()
+        suggested = [
+            profile_id for profile_id in self._suggestions if profile_id in choices
+        ]
+        default = "keep" if "keep" in choices else "manual"
+        if (
+            default == "manual"
+            and not self._draft.get("mappings")
+            and len(suggested) == 1
+        ):
+            default = suggested[0]
         return self.async_show_form(
             step_id="profile",
             data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        "profile_id", default="keep" if "keep" in choices else "manual"
-                    ): vol.In(choices)
-                }
+                {vol.Required("profile_id", default=default): vol.In(choices)}
             ),
             description_placeholders={
                 "profile_errors": ", ".join(self._profile_errors[:5]) or "None",
-                "profile_suggestions": ", ".join(self._suggestions) or "None",
+                "profile_suggestions": ", ".join(
+                    self._profiles[profile_id].name for profile_id in suggested
+                )
+                or "None",
             },
         )
 
@@ -484,6 +497,7 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
         protocol = self._draft["protocol"]
         verified = bool(result and result.authenticated and result.protocol == protocol)
         self._captured = {}
+        self._suggestions = ()
         error: str | None = (result.error or "no_dps") if result else "device_busy"
         if result is not None and verified:
             self._captured = sanitize_datapoints(
@@ -504,7 +518,7 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
                 self._suggestions = tuple(
                     profile.id
                     for profile in self._profiles.values()
-                    if profile.matches(self._draft.get("product_id"), result.values)
+                    if profile.suggests(self._draft.get("product_id"), result.values)
                 )
         self._capture_report = {
             "locally_verified": verified,
@@ -539,11 +553,17 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
                     default=mapping_prompt(self._draft["protocol"], self._captured),
                 )
             ] = selector.TextSelector(selector.TextSelectorConfig(multiline=True))
-        fields[vol.Required("action", default="mapping")] = vol.In(
+        fields[
+            vol.Required(
+                "action", default="profile" if self._suggestions else "mapping"
+            )
+        ] = vol.In(
             {
                 "mapping": "Continue to manual mapping",
                 "retry": "Read the device again",
-                "profile": "Return to profile selection",
+                "profile": "Review suggested profiles"
+                if self._suggestions
+                else "Return to profile selection",
                 "connection": "Edit connection details",
             }
         )
@@ -641,7 +661,7 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
             self._suggestions = tuple(
                 profile.id
                 for profile in self._profiles.values()
-                if profile.matches(settings.product_id, result.values)
+                if profile.suggests(settings.product_id, result.values)
             )
             verified = all(
                 m.decode(result.values.get(m.dp)) is not None for m in settings.mappings

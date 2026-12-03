@@ -45,10 +45,22 @@ class Profile:
     name: str
     products: tuple[str, ...]
     mappings: tuple[Mapping, ...]
+    suggest_by_mapping: bool = False
 
     def matches(self, product_id: str | None, values: dict[str, object]) -> bool:
-        """Check exact product ID and known datapoint values for suggestions."""
-        return bool(product_id and product_id in self.products) and all(
+        """Check the exact product ID and the mapped datapoint values."""
+        return bool(product_id and product_id in self.products) and self._values_match(
+            values
+        )
+
+    def suggests(self, product_id: str | None, values: dict[str, object]) -> bool:
+        """Check whether to offer this mapping for explicit confirmation."""
+        if self.suggest_by_mapping and (not product_id or not self.products):
+            return self._values_match(values)
+        return self.matches(product_id, values)
+
+    def _values_match(self, values: dict[str, object]) -> bool:
+        return all(
             mapping.decode(values.get(mapping.dp)) is not None
             for mapping in self.mappings
         )
@@ -70,6 +82,7 @@ def _read(path: Path) -> Profile:
         "id",
         "name",
         "product_ids",
+        "suggest_by_mapping",
         "mappings",
     }:
         raise ValidationError("invalid_profile_schema")
@@ -78,12 +91,14 @@ def _read(path: Path) -> Profile:
     profile_id = data.get("id")
     name = data.get("name")
     products = data.get("product_ids", [])
+    suggest_by_mapping = data.get("suggest_by_mapping", False)
     if (
         not isinstance(profile_id, str)
         or not _PROFILE_ID.fullmatch(profile_id)
         or profile_id in ("manual", "keep")
         or not isinstance(name, str)
         or not 1 <= len(name) <= 120
+        or type(suggest_by_mapping) is not bool
         or not isinstance(products, list)
         or len(products) > 64
         or any(
@@ -94,7 +109,11 @@ def _read(path: Path) -> Profile:
     ):
         raise ValidationError("invalid_profile_schema")
     return Profile(
-        profile_id, name, tuple(products), parse_mappings(data.get("mappings"))
+        profile_id,
+        name,
+        tuple(products),
+        parse_mappings(data.get("mappings")),
+        suggest_by_mapping,
     )
 
 
