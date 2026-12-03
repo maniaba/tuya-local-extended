@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping as MappingABC
 from datetime import UTC, datetime
+import json
 from pathlib import Path
 from typing import Any
 
@@ -27,11 +29,13 @@ from .const import (
     DEFAULT_RECONNECT_MIN,
     DEFAULT_SLEEP_TIMEOUT,
     DOMAIN,
+    DPS_CAPTURE_SECONDS,
     MAX_SLEEP_TIMEOUT,
     MIN_SLEEP_TIMEOUT,
     PROTOCOLS,
 )
-from .manager import InitialReport
+from .dps_prompt import DpsValue, mapping_prompt, sanitize_datapoints
+from .manager import CaptureResult, InitialReport
 from .models import Kind, Settings, ValidationError
 from .profiles.loader import Profile, load_profiles
 
@@ -103,7 +107,36 @@ def _settings_schema(values: MappingABC[str, Any]) -> vol.Schema:
     )
 
 
-def _mapping_schema(values: dict[str, dict]) -> vol.Schema:
+def _matches_role_type(kind: Kind, value: DpsValue) -> bool:
+    if kind is Kind.LOW_BATTERY:
+        return type(value) is bool
+    if kind is Kind.BATTERY_STATUS:
+        return isinstance(value, str) and value != "[redacted]"
+    return type(value) in (int, float)
+
+
+def _datapoint_selector(
+    kind: Kind, captured: dict[str, DpsValue]
+) -> type[str] | selector.SelectSelector:
+    choices = [
+        selector.SelectOptionDict(value=dp, label=f"DP {dp} — {value}")
+        for dp, value in sorted(captured.items(), key=lambda item: int(item[0]))
+        if _matches_role_type(kind, value)
+    ]
+    if not choices:
+        return str
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=choices,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+            custom_value=True,
+        )
+    )
+
+
+def _mapping_schema(
+    values: dict[str, dict], captured: dict[str, DpsValue]
+) -> vol.Schema:
     fields: dict[vol.Marker, Any] = {}
     for kind in Kind:
         existing = values.get(kind, {})
@@ -111,7 +144,7 @@ def _mapping_schema(values: dict[str, dict]) -> vol.Schema:
             vol.Optional(
                 kind.value, description={"suggested_value": existing.get("dp", "")}
             )
-        ] = str
+        ] = _datapoint_selector(kind, captured)
         if kind in (Kind.TEMPERATURE, Kind.HUMIDITY, Kind.BATTERY):
             fields[
                 vol.Required(f"{kind}_scale", default=existing.get("scale", 1.0))
@@ -172,6 +205,9 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
         self._smartlife_challenge: tuple[str, str] | None = None
         self._cloud_devices: dict[str, CloudDevice] = {}
         self._cloud_selected = False
+        self._capture_task: asyncio.Task[CaptureResult] | None = None
+        self._captured: dict[str, DpsValue] = {}
+        self._capture_report: dict[str, Any] = {}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -332,7 +368,10 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = str(error)
             else:
                 self._draft = {**proposed, "name": name}
+                self._captured.clear()
+                self._capture_report.clear()
                 if self._reconfigure is None:
+                    self._suggestions = ()
                     await self.async_set_unique_id(proposed["device_id"])
                     self._abort_if_unique_id_configured()
                     if ownership(self.hass, proposed["device_id"]).conflict:
@@ -374,6 +413,8 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
         choices = {"manual": "Manual DPS mapping"}
         if self._reconfigure is not None:
             choices["keep"] = "Keep the saved mapping"
+        else:
+            choices["_capture"] = "Read datapoints from device"
         product = self._draft.get("product_id")
         for profile_id, profile in self._profiles.items():
             if not product or not profile.products or product in profile.products:
@@ -383,6 +424,8 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
             if choice == "manual":
                 self._draft["profile_id"] = "manual"
                 return await self.async_step_mapping()
+            if choice == "_capture":
+                return await self.async_step_dps_capture()
             if choice != "keep":
                 profile = self._profiles[choice]
                 self._draft["profile_id"] = profile.id
@@ -405,6 +448,118 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
+    async def async_step_dps_capture(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show progress while probing the device during a wake window."""
+        if self._capture_task is None:
+            if not self._still_owns():
+                return self.async_abort(reason="ownership_conflict")
+            settings = Settings.from_dict(
+                {
+                    **self._draft,
+                    "mappings": self._draft.get("mappings")
+                    or {"temperature": {"dp": 1}},
+                }
+            )
+            self._capture_task = self.hass.async_create_task(
+                runtime_for(self.hass).capture(settings),
+                f"{DOMAIN} capture datapoints",
+                eager_start=False,
+            )
+        if not self._capture_task.done():
+            return self.async_show_progress(
+                step_id="dps_capture",
+                progress_action="dps_wait",
+                description_placeholders={"seconds": str(DPS_CAPTURE_SECONDS)},
+                progress_task=self._capture_task,
+            )
+        capture = self._capture_task.result()
+        self._capture_task = None
+        self._set_capture_report(capture)
+        return self.async_show_progress_done(next_step_id="dps_result")
+
+    def _set_capture_report(self, capture: CaptureResult) -> None:
+        result = capture.result
+        protocol = self._draft["protocol"]
+        verified = bool(result and result.authenticated and result.protocol == protocol)
+        self._captured = {}
+        error: str | None = (result.error or "no_dps") if result else "device_busy"
+        if result is not None and verified:
+            self._captured = sanitize_datapoints(
+                result.values,
+                secrets=tuple(
+                    self._draft.get(field) or ""
+                    for field in (
+                        "device_id",
+                        "host",
+                        "local_key",
+                        "name",
+                        "product_id",
+                    )
+                ),
+            )
+            if self._captured:
+                error = None
+                self._suggestions = tuple(
+                    profile.id
+                    for profile in self._profiles.values()
+                    if profile.matches(self._draft.get("product_id"), result.values)
+                )
+        self._capture_report = {
+            "locally_verified": verified,
+            "protocol": protocol if verified else None,
+            "error": error,
+            "datapoints": self._captured,
+            "transport": {"attempted_protocol": protocol, "attempts": capture.attempts},
+        }
+
+    async def async_step_dps_result(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show a sanitized local result and a copyable mapping prompt."""
+        if not self._still_owns():
+            return self.async_abort(reason="ownership_conflict")
+        if user_input is not None:
+            action = user_input["action"]
+            if action == "retry":
+                return await self.async_step_dps_capture()
+            if action == "profile":
+                return await self.async_step_profile()
+            if action == "connection":
+                return await self.async_step_connection()
+            self._draft["profile_id"] = "manual"
+            return await self.async_step_mapping()
+
+        fields: dict[vol.Marker, Any] = {}
+        if self._captured:
+            fields[
+                vol.Optional(
+                    "mapping_prompt",
+                    default=mapping_prompt(self._draft["protocol"], self._captured),
+                )
+            ] = selector.TextSelector(selector.TextSelectorConfig(multiline=True))
+        fields[vol.Required("action", default="mapping")] = vol.In(
+            {
+                "mapping": "Continue to manual mapping",
+                "retry": "Read the device again",
+                "profile": "Return to profile selection",
+                "connection": "Edit connection details",
+            }
+        )
+        error = self._capture_report.get("error")
+        return self.async_show_form(
+            step_id="dps_result",
+            data_schema=vol.Schema(fields),
+            description_placeholders={
+                "status": "Received verified datapoints."
+                if self._captured
+                else "No shareable datapoints received.",
+                "datapoints": json.dumps(self._capture_report, indent=2),
+            },
+            errors={"base": error} if error else {},
+        )
+
     async def async_step_mapping(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -421,7 +576,9 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
                 self._draft["mappings"] = values
                 return await self._mapping_ready()
         return self.async_show_form(
-            step_id="mapping", data_schema=_mapping_schema(values), errors=errors
+            step_id="mapping",
+            data_schema=_mapping_schema(values, self._captured),
+            errors=errors,
         )
 
     async def _mapping_ready(self) -> ConfigFlowResult:

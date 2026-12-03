@@ -30,14 +30,14 @@
       },
       "profile": {
         "title": "Select a sensor mapping",
-        "description": "Confirm the profile against your sensor. Profile suggestions from matching local DPS and the supplied product ID: {profile_suggestions}. Profile loading issues: {profile_errors}.",
+        "description": "Choose a known profile, enter DPS IDs manually, or read the device during its wake window. Confirm the profile against your sensor. Profile suggestions from matching local DPS and the supplied product ID: {profile_suggestions}. Profile loading issues: {profile_errors}.",
         "data": {
           "profile_id": "Sensor profile"
         }
       },
       "mapping": {
         "title": "Map individual datapoints",
-        "description": "Enter only confirmed datapoint IDs. A numeric measurement equals raw value multiplied by its scale. Leave unused IDs blank.",
+        "description": "Enter only confirmed datapoint IDs. A numeric measurement equals raw value multiplied by its scale. Leave unused IDs blank. After a local capture, the lists show compatible data types and their observed values. Verify each role and scale yourself.",
         "data": {
           "temperature": "Temperature DPS",
           "temperature_scale": "Temperature scale",
@@ -101,6 +101,20 @@
         "data": {
           "cloud_device": "Device"
         }
+      },
+      "dps_capture": {
+        "title": "Read local datapoints"
+      },
+      "dps_result": {
+        "title": "Local datapoint result",
+        "description": "{status}\n\n```json\n{datapoints}\n```",
+        "data": {
+          "mapping_prompt": "Prompt for mapping help (select all and copy)",
+          "action": "Continue"
+        },
+        "data_description": {
+          "mapping_prompt": "Add matching temperature and humidity readings from your display or app before sharing. The prompt omits your local key, device ID, and address."
+        }
       }
     },
     "abort": {
@@ -135,6 +149,9 @@
       "cloud_user_code": "The user code was rejected. Check the case-sensitive code in the Smart Life app.",
       "cloud_login_failed": "Authorization failed or the QR code expired. Enter your user code again to get a new QR code.",
       "cloud_unavailable": "Smart Life could not be reached or returned an unexpected response. Try again or use manual setup."
+    },
+    "progress": {
+      "dps_wait": "Wake the sensor now. Home Assistant will try the local connection for up to {seconds} seconds."
     }
   },
   "options": {

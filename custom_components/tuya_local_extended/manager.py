@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import logging
 
@@ -14,11 +14,16 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .compat import ownership
-from .const import DOMAIN, MAX_CONCURRENT_PROBES
+from .const import (
+    DOMAIN,
+    DPS_CAPTURE_INTERVAL,
+    DPS_CAPTURE_SECONDS,
+    MAX_CONCURRENT_PROBES,
+)
 from .low_power.discovery import Discovery, WakeHint
 from .low_power.reconnect import retry_delay
 from .low_power.state_machine import DeviceState, State
-from .low_power.transport import ProbeResult, async_probe
+from .low_power.transport import Error, ProbeResult, async_probe
 from .models import Settings
 from .profiles.loader import Profile
 
@@ -34,6 +39,14 @@ class InitialReport:
     result: ProbeResult
     time: datetime
     monotonic: float
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureResult:
+    """The best result and number of probes from one setup wake window."""
+
+    result: ProbeResult | None
+    attempts: int
 
 
 def cache_store(hass: HomeAssistant, entry_id: str) -> Store[dict]:
@@ -107,20 +120,76 @@ class Runtime:
             return report
         return None
 
+    @callback
+    def _reserve_setup(self, device_id: str) -> bool:
+        if device_id in self.testing or device_id in self.devices:
+            return False
+        if ownership(self.hass, device_id).conflict:
+            return False
+        self.testing.add(device_id)
+        return True
+
+    async def _probe_setup_device(self, settings: Settings) -> ProbeResult | None:
+        device_id = settings.device_id
+        if ownership(self.hass, device_id).conflict:
+            return None
+        result = await async_probe(self.hass, settings, settings.host)
+        return None if ownership(self.hass, device_id).conflict else result
+
     async def test(self, settings: Settings) -> ProbeResult | None:
         """Probe an unowned device once, without registering background work."""
-        device_id = settings.device_id
-        if device_id in self.testing or device_id in self.devices:
+        if not self._reserve_setup(settings.device_id):
             return None
-        self.testing.add(device_id)
         try:
             async with self.slots:
-                if ownership(self.hass, device_id).conflict:
-                    return None
-                result = await async_probe(self.hass, settings, settings.host)
-                return None if ownership(self.hass, device_id).conflict else result
+                return await self._probe_setup_device(settings)
         finally:
-            self.testing.discard(device_id)
+            self.testing.discard(settings.device_id)
+
+    async def capture(self, settings: Settings) -> CaptureResult:
+        """Try short read-only probes while an unowned device wakes."""
+        if not self._reserve_setup(settings.device_id):
+            return CaptureResult(None, 0)
+        settings = replace(
+            settings,
+            connection_timeout=min(settings.connection_timeout, DPS_CAPTURE_INTERVAL),
+        )
+        loop = self.hass.loop
+        deadline = loop.time() + DPS_CAPTURE_SECONDS
+        attempts = 0
+        best = ProbeResult(error=Error.TIMEOUT)
+        try:
+            async with asyncio.timeout_at(deadline):
+                while loop.time() < deadline:
+                    async with self.slots:
+                        if loop.time() >= deadline:
+                            break
+                        started = loop.time()
+                        attempts += 1
+                        result = await self._probe_setup_device(settings)
+                    if result is None:
+                        return CaptureResult(None, attempts)
+                    if result.authenticated and result.values:
+                        return CaptureResult(result, attempts)
+                    if result.error is Error.AUTHENTICATION:
+                        return CaptureResult(result, attempts)
+                    if (
+                        result.authenticated
+                        or (
+                            not best.authenticated
+                            and result.error not in (Error.TIMEOUT, Error.UNREACHABLE)
+                        )
+                        or best.error is Error.TIMEOUT
+                    ):
+                        best = result
+                    await asyncio.sleep(
+                        max(0, started + DPS_CAPTURE_INTERVAL - loop.time())
+                    )
+        except TimeoutError:
+            pass
+        finally:
+            self.testing.discard(settings.device_id)
+        return CaptureResult(best, attempts)
 
 
 class Manager:
