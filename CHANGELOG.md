@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Read a sleeping device's local DPS during setup. Use the captured values in the manual mapping form or copy a sanitized prompt for mapping help.
+
 ## 0.1.0-alpha.2
 
 Add optional **Smart Life cloud-assisted device setup**. Scan a QR code in the Smart Life or Tuya Smart app and choose a sensor to import its Device ID, local key and product ID when available. Enter the sensor's LAN address and select its protocol and DPS mapping in Home Assistant. Cloud authorization is used only during setup.

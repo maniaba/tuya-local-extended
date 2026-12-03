@@ -11,6 +11,14 @@ From **Settings → Devices & services → Add Integration → Tuya Local Extend
 
 Home Assistant needs internet access during this optional setup. The flow discards the QR challenge and account tokens after listing the devices. It does not save a cloud account, start a cloud subscription, or contact Smart Life during routine measurement collection. The setup uses the [Tuya Device Sharing SDK](https://github.com/tuya/tuya-device-sharing-sdk). If you already have the device ID and local key, choose **Add new sleeping device** for the manual flow.
 
+## Read datapoints before mapping
+
+In **Select a sensor mapping**, choose **Read datapoints from device**. Wake the device when Home Assistant starts listening. It tries a short local read about once per second for up to 60 seconds. A captured result shows the validated protocol, the number of attempts, and the shareable DPS values.
+
+Select and copy the **Prompt for mapping help** to use it in an AI assistant of your choice. Add the simultaneous readings from the sensor display or app to help identify the datapoints and their scales. Device IDs, local keys, addresses, and arbitrary device text are omitted or redacted. Tuya Local Extended displays the prompt locally, and you choose whether to share it.
+
+Choose **Continue to manual mapping** to see the captured datapoint IDs and observed values under fields with compatible types. Numeric values can appear under several roles. Confirm what each datapoint means before selecting it, and enter a scale based on the display readings. You can enter an ID manually if it was missing from that reply. If the wake window is missed, choose **Read the device again** or continue with a known mapping.
+
 ## Example mapping
 
 Suppose a local probe returns temperature DPS 12 with raw value `-56`, humidity DPS 15 with raw value `487` and battery status DPS 19 with raw value `middle`. The following mapping is illustrative and has no hardware attribution.
