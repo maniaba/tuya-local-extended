@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.4
 
 - Bundle a selectable TH05 Wi-Fi profile and suggest it when a verified response fits its temperature, humidity, and battery status mapping.
 - Make the DPS mapping prompt return tentative field values and a verification step even when display readings are missing.
-- Keep fresh measurements visible through missed probes and transient protocol errors when **Keep measurements during sleep** is enabled. Rejected status requests on a verified session leave the last measurement time unchanged.
+- Keep fresh measurements visible through missed probes and transient protocol errors when **Keep measurements during sleep** is enabled. Each measurement expires at its configured maximum age, which defaults to 60 minutes. Rejected status requests on a verified session leave the last measurement time unchanged. A new valid reading restores availability for that datapoint.
+
+Existing entries carry over from alpha.3. HACS requires Home Assistant 2026.11.0 or later. Coexistence was tested with Tuya Local 2026.11.2 on Home Assistant 2026.11.0 and 2026.11.3. The TH05 Wi-Fi mapping is a suggestion to verify against the actual sensor.
 
 ## 0.1.0-alpha.3
 
