@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Retry briefly when a sleeping sensor announces itself, even if a regular probe is already running. A matching announcement can trigger up to three probes over a five-second window.
+- Allow a per-device retry delay as low as one second for sensors whose wake announcements do not reach Home Assistant. Diagnostics show when the integration accepted the most recent wake hint.
+- Accept a separately authenticated report that follows a rejected status request on the same connection. The rejection itself does not update measurements.
+
 ## 0.1.0-alpha.4
 
 - Bundle a selectable TH05 Wi-Fi profile and suggest it when a verified response fits its temperature, humidity, and battery status mapping.

@@ -41,6 +41,15 @@ def mock_transport(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
     return query
 
 
+@pytest.fixture
+def mock_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Allow tests to deliver discovery hints without opening UDP sockets."""
+    monkeypatch.setattr(
+        "custom_components.tuya_local_extended.manager.Discovery.async_start",
+        AsyncMock(),
+    )
+
+
 def make_entry(hass: HomeAssistant, **overrides: object) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -151,6 +160,48 @@ async def test_timer_expires_partial_updates_and_recovers_without_discovery(
     assert float(sensor_state(hass, TEMP)) == 12
     assert sensor_state(hass, HUMIDITY) == STATE_UNAVAILABLE
     assert entry.runtime_data.status.state is State.AWAKE
+
+
+async def test_one_second_retry_catches_short_wake_without_discovery(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, mock_transport: AsyncMock
+) -> None:
+    real_time = hass.loop.time
+    offset = 0.0
+    monkeypatch.setattr(hass.loop, "time", lambda: real_time() + offset)
+    entry = make_entry(hass, reconnect_min_interval=1, reconnect_max_interval=1)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    assert sensor_state(hass, TEMP) == STATE_UNAVAILABLE
+    assert mock_transport.await_count == 1
+    assert hass.data[DOMAIN].discovery is None
+
+    offset = 0.5
+    await settle(hass)
+    assert mock_transport.await_count == 1
+
+    mock_transport.return_value = report(**{"1": 236})
+    offset = 1.15
+    await settle(hass)
+    assert mock_transport.await_count == 2
+    assert mock_transport.await_args.args[-1] == HOST
+    assert float(sensor_state(hass, TEMP)) == 23.6
+    assert entry.runtime_data.status.state is State.AWAKE
+
+
+async def test_legacy_entry_without_retry_settings_keeps_default_cadence(
+    hass: HomeAssistant, mock_transport: AsyncMock
+) -> None:
+    entry = make_entry(hass)
+    data = dict(entry.data)
+    data.pop("reconnect_min_interval")
+    data.pop("reconnect_max_interval")
+    hass.config_entries.async_update_entry(entry, data=data)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+
+    settings = entry.runtime_data.settings
+    assert (settings.reconnect_min_interval, settings.reconnect_max_interval) == (5, 60)
+    assert mock_transport.await_count == 1
 
 
 @pytest.mark.parametrize(
@@ -422,35 +473,138 @@ async def test_incompatible_upstream_is_untouched_and_generates_repair(
 
 
 async def test_wake_hint_ignores_wrong_identity_and_coalesces_pending_probe(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, mock_transport: AsyncMock
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_transport: AsyncMock,
+    mock_discovery: None,
 ) -> None:
     real_time = hass.loop.time
     offset = 0.0
     monkeypatch.setattr(hass.loop, "time", lambda: real_time() + offset)
-    monkeypatch.setattr(
-        "custom_components.tuya_local_extended.manager.Discovery.async_start",
-        AsyncMock(),
-    )
     mock_transport.side_effect = [
         ProbeResult(error=Error.UNREACHABLE),
         report(**{"1": 198}),
     ]
-    entry = make_entry(hass, wake_on_discovery=True, reconnect_min_interval=5)
+    entry = make_entry(hass, wake_on_discovery=True, product_id="sensor-product")
     assert await hass.config_entries.async_setup(entry.entry_id)
     await settle(hass)
     assert mock_transport.await_count == 1
 
     new_host = "192.0.2.99"
-    offset = 5
+    offset = 1
     runtime: Runtime = hass.data[DOMAIN]
     runtime.wake_hint(WakeHint("wrong-device", new_host))
+    runtime.wake_hint(WakeHint(DEVICE_ID, new_host, "wrong-product"))
     await settle(hass)
     assert mock_transport.await_count == 1
     assert entry.runtime_data.status.cache.last_report is None
-    runtime.wake_hint(WakeHint(DEVICE_ID, new_host))
-    runtime.wake_hint(WakeHint(DEVICE_ID, new_host))
+    hint = WakeHint(DEVICE_ID, new_host, "sensor-product")
+    runtime.wake_hint(hint)
+    runtime.wake_hint(hint)
     await settle(hass)
     assert mock_transport.await_count == 2
     assert mock_transport.await_args.args[-1] == new_host
     assert entry.runtime_data.status.cache.host == new_host
     assert float(sensor_state(hass, TEMP)) == 19.8
+    runtime.wake_hint(hint)
+    await settle(hass)
+    assert mock_transport.await_count == 2
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["wake_hints"] == 1
+    assert diagnostics["last_wake_hint"] is not None
+
+
+@pytest.mark.parametrize("expires_while_busy", [False, True])
+async def test_wake_hint_during_active_probe_waits_for_socket_release(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_transport: AsyncMock,
+    mock_discovery: None,
+    expires_while_busy: bool,
+) -> None:
+    real_time = hass.loop.time
+    offset = 0.0
+    monkeypatch.setattr(hass.loop, "time", lambda: real_time() + offset)
+    started = asyncio.Event()
+    release = asyncio.Event()
+    new_host = "192.0.2.99"
+
+    async def respond(
+        _hass: HomeAssistant, _settings: object, host: str
+    ) -> ProbeResult:
+        if host == HOST:
+            started.set()
+            await release.wait()
+            return ProbeResult(error=Error.TIMEOUT)
+        assert host == new_host and release.is_set()
+        return report(**{"1": 211})
+
+    mock_transport.side_effect = respond
+    entry = make_entry(hass, wake_on_discovery=True)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        await asyncio.wait_for(started.wait(), 3)
+        runtime: Runtime = hass.data[DOMAIN]
+        hint = WakeHint(DEVICE_ID, new_host)
+        runtime.wake_hint(hint)
+        runtime.wake_hint(hint)
+        await asyncio.sleep(0)
+        assert mock_transport.await_count == 1
+        assert entry.runtime_data.status.cache.last_report is None
+        if expires_while_busy:
+            offset = 5.15
+    finally:
+        release.set()
+
+    await settle(hass)
+    hosts = [call.args[-1] for call in mock_transport.await_args_list]
+    if expires_while_busy:
+        assert hosts == [HOST]
+        assert sensor_state(hass, TEMP) == STATE_UNAVAILABLE
+    else:
+        assert hosts == [HOST, new_host]
+        assert float(sensor_state(hass, TEMP)) == 21.1
+
+
+@pytest.mark.parametrize("recovers", [False, True])
+async def test_wake_window_retries_until_valid_measurement_or_attempt_limit(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_transport: AsyncMock,
+    mock_discovery: None,
+    recovers: bool,
+) -> None:
+    real_time = hass.loop.time
+    offset = 0.0
+    monkeypatch.setattr(hass.loop, "time", lambda: real_time() + offset)
+    mock_transport.side_effect = [
+        ProbeResult(error=Error.UNREACHABLE),
+        ProbeResult(error=Error.TIMEOUT),
+        report(**{"1": 221}) if recovers else report(**{"20": 11}),
+        ProbeResult(error=Error.UNREACHABLE),
+    ]
+    entry = make_entry(hass, wake_on_discovery=True)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    runtime: Runtime = hass.data[DOMAIN]
+
+    offset = 0.2
+    runtime.wake_hint(WakeHint(DEVICE_ID, HOST))
+    await settle(hass)
+    assert mock_transport.await_count == 2
+    assert entry.runtime_data.status.cache.last_report is None
+
+    offset = 1.35
+    await settle(hass)
+    assert mock_transport.await_count == 3
+    if recovers:
+        assert float(sensor_state(hass, TEMP)) == 22.1
+    else:
+        assert sensor_state(hass, TEMP) == STATE_UNAVAILABLE
+
+    offset = 2.5
+    await settle(hass)
+    assert mock_transport.await_count == (3 if recovers else 4)
+    offset = 3.65
+    await settle(hass)
+    assert mock_transport.await_count == (3 if recovers else 4)

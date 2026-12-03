@@ -24,4 +24,6 @@ async def async_get_config_entry_diagnostics(
         "measurement_roles": sorted(state.cache.mappings),
         "sleep_timeout": manager.settings.sleep_timeout,
         "passive_discovery_running": manager.runtime.discovery is not None,
+        "wake_hints": manager.wake_hints,
+        "last_wake_hint": manager.last_wake_hint,
     }

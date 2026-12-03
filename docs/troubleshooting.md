@@ -8,6 +8,13 @@ For the companion's local measurements, the required LAN flow is **Home Assistan
 
 UDP discovery is optional. The companion can listen for limited IPv4 broadcasts on UDP 6666, 6667 and 7000 where available. Such broadcast announcements normally stay on their original VLAN. Running without them uses the bounded unicast retry timer. Cross-VLAN discovery is not required for initial registration or later TCP probes. Devices that only answer active discovery may provide no wake hints to the companion. [Discovery behavior and port references](research/sleep-support-analysis.md#tinytuya-and-wire-behavior).
 
+## Test a natural wake
+
+1. Leave the sensor in normal operation with its batteries installed. On the Home Assistant device page, enable **Last local report** and record its current value.
+2. Let the room temperature or humidity change during normal use. Check whether **Last local report** advances without restarting or manually waking the sensor. Keep the device's reporting behavior in mind because firmware can suppress updates when values stay the same. [Tuya support on Wi-Fi temperature and humidity reports](https://support.tuya.com/en/help/_detail/K8sdy3zmday49).
+3. If the timestamp stays the same, download the entry's diagnostics. `wake_hints` counts matching announcements the entry accepted since it loaded and `last_wake_hint` shows when it accepted the latest one. A running passive listener can show zero hints when no matching announcement reaches Home Assistant. A hint alone leaves **Last local report** unchanged.
+4. If the sensor is routed across VLANs or produces no usable hints, try **Minimum retry interval** of 2 seconds and **Maximum retry delay** of 5 seconds under **Configure** for that entry. Repeat the test with the same network path. A verified reading during the natural wake confirms that the device exposed its local service. Some firmware sends reports exclusively to the cloud during ordinary wakes. [Tuya low-power Wi-Fi modes](https://developer.tuya.com/en/docs/mcu-standard-protocol/mcusdk-wifi-lowpower?id=Kd2g08a5ofnfb).
+
 ## Test the wake window
 
 1. Verify the latest DHCP lease or access point client record for the address. During setup, keep the **Test local connection** action ready.
@@ -45,6 +52,6 @@ A DHCP change can be handled by an authenticated wake probe at a discovered addr
 
 ## Diagnostics and logs
 
-From **Settings → Devices & services → Tuya Local Extended**, use the entry menu to download diagnostics. The report contains connection state, validated protocol, contact and measurement timestamps, retry count, configured sleep timeout and whether the passive listener is active. It omits the local key, device ID, addresses and raw DPS. Enable individual diagnostic entities on the device page when needed. Their default state is disabled.
+From **Settings → Devices & services → Tuya Local Extended**, use the entry menu to download diagnostics. The report contains connection state, validated protocol, contact and measurement timestamps, retry count, configured sleep timeout, whether the passive listener is active, and the count and latest timestamp of accepted wake hints. It omits the local key, device ID, addresses and raw DPS. Enable individual diagnostic entities on the device page when needed. Their default state is disabled.
 
 Use **Enable debug logging** in the integration menu, reproduce the problem in one wake window, then disable debug logging. Record the time and timezone, Home Assistant and integration versions, whether the device had internet egress, and the sanitized diagnostic outcome. Enable debugging for the companion only. Other Tuya tools can log credentials or payloads in verbose mode. Before sharing output, review it for identifying information and omit local keys, real device IDs, private addresses and unsanitized captures.

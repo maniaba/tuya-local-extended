@@ -197,8 +197,11 @@ class _BoundedDevice(tinytuya.Device):
                 self.failure = Error.PROTOCOL
                 raise tinytuya.DecodeError("Unexpected status response")
             if message.retcode != 0:
-                # A rejected query from a verified session supplied no measurements.
-                self.failure = Error.NO_DPS if self.session_verified else Error.PROTOCOL
+                if self.session_verified:
+                    # Treat the rejection like an empty ACK. Discard its payload and
+                    # let probe read a possible report on the same socket.
+                    return message._replace(payload=b"")
+                self.failure = Error.PROTOCOL
                 raise tinytuya.DecodeError("Status query rejected")
         return message
 
@@ -299,7 +302,6 @@ def _status_result(
         if device.session_verified and error in (
             Error.UNREACHABLE,
             Error.TIMEOUT,
-            Error.NO_DPS,
         ):
             return ProbeResult(
                 protocol=settings.protocol, error=Error.NO_DPS, authenticated=True
@@ -351,7 +353,7 @@ def probe(
         device = _BoundedDevice(settings, _unicast_address(address), deadline)
         response = device.status()
         if response is None and device.socket is not None and device.failure is None:
-            # Some devices ACK first and then report DPS on the same socket.
+            # A device can report DPS on the same socket after an ACK or rejection.
             response = device.receive()
         return _status_result(device, settings, response)
     except TimeoutError:

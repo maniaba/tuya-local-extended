@@ -14,6 +14,7 @@ from .const import (
     DEFAULT_RECONNECT_MIN,
     DEFAULT_SLEEP_TIMEOUT,
     MAX_SLEEP_TIMEOUT,
+    MIN_RECONNECT_INTERVAL,
     MIN_SLEEP_TIMEOUT,
     PROTOCOLS,
 )
@@ -221,7 +222,7 @@ class Settings:
             raise ValidationError("invalid_product_id")
         minimum = _integer(
             data.get("reconnect_min_interval", DEFAULT_RECONNECT_MIN),
-            3,
+            MIN_RECONNECT_INTERVAL,
             600,
             "invalid_backoff",
         )

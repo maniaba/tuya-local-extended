@@ -176,6 +176,7 @@ def test_retry_delay_is_bounded_and_adaptive():
 @pytest.mark.parametrize(
     "overrides",
     [
+        {"reconnect_min_interval": 0},
         {"reconnect_min_interval": 8, "reconnect_max_interval": 3},
         {"sleep_timeout": 299},
         {"sleep_timeout": 86401},

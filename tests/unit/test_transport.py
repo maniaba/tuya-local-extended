@@ -57,6 +57,7 @@ class Peer:
         disconnected: bool = False,
         device22: bool = False,
         status_retcode: int = 0,
+        unsolicited_values: dict[str, object] | None = None,
     ) -> None:
         self.version = version
         self.values = values
@@ -67,6 +68,7 @@ class Peer:
         self.disconnected = disconnected
         self.device22 = device22
         self.status_retcode = status_retcode
+        self.unsolicited_values = unsolicited_values
         self.key = _KEY.encode()
         self.client_nonce = b""
         self.device_nonce = b"pytestfake-nonce"
@@ -168,6 +170,12 @@ class Peer:
             if self.corrupt:
                 report = report[:-5] + bytes((report[-5] ^ 1,)) + report[-4:]
             self.buffer += report
+            if self.unsolicited_values is not None:
+                self.buffer += self._reply(
+                    request.seqno + 1,
+                    tinytuya.STATUS,
+                    json.dumps({**status, "dps": self.unsolicited_values}).encode(),
+                )
 
     def _reply(
         self, sequence: int, command: int, payload: bytes, *, retcode: int = 0
@@ -301,6 +309,36 @@ def test_rejected_query_in_verified_session_supplies_no_dps(
 
     assert result.authenticated and result.error is Error.NO_DPS
     assert result.values == {} and result.protocol == version
+    assert peer.connected == 1 and peer.closed
+
+
+@pytest.mark.parametrize("version", ["3.4", "3.5"])
+@pytest.mark.parametrize("forbidden_id", [False, True])
+def test_rejected_query_can_be_followed_by_an_unsolicited_report(
+    monkeypatch: pytest.MonkeyPatch, version: str, forbidden_id: bool
+) -> None:
+    peer = Peer(
+        version,
+        values={"1": 19, "2": 50},
+        status_retcode=1,
+        unsolicited_values={"1": 20},
+        forbidden_id=forbidden_id,
+    )
+    _attach(monkeypatch, peer)
+
+    result = probe(replace(_SETTINGS, protocol=version), _HOST)
+
+    if forbidden_id:
+        assert not result.authenticated and result.error is Error.PROTOCOL
+        assert result.values == {}
+    else:
+        assert result.authenticated and result.error is None
+        assert result.values == {"1": 20} and result.protocol == version
+    assert peer.commands == [
+        tinytuya.SESS_KEY_NEG_START,
+        tinytuya.SESS_KEY_NEG_FINISH,
+        tinytuya.DP_QUERY_NEW,
+    ]
     assert peer.connected == 1 and peer.closed
 
 
