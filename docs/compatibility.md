@@ -1,6 +1,6 @@
 # Compatibility
 
-Tuya Local Extended `0.1.0-alpha.1` uses Home Assistant 2026.11.0 as its HACS minimum. Automated tests cover the following exact combinations on Python 3.14.8. The companion can also run by itself on the tested Home Assistant versions. [Machine-readable compatibility matrix](../compatibility.yaml)
+Tuya Local Extended `0.1.0-alpha.2` uses Home Assistant 2026.11.0 as its HACS minimum. Automated tests cover the following exact combinations on Python 3.14.8. The companion can also run by itself on the tested Home Assistant versions. [Machine-readable compatibility matrix](../compatibility.yaml)
 
 | Tuya Local | Exact commit | Home Assistant releases | TinyTuya |
 | --- | --- | --- | --- |
@@ -8,7 +8,7 @@ Tuya Local Extended `0.1.0-alpha.1` uses Home Assistant 2026.11.0 as its HACS mi
 
 The upstream `main` snapshot on December 1, 2026 pointed to the same commit as the stable release. CI tests `main` as a moving experimental target. The compatibility promise applies to the exact stable release above. [Tuya Local release 2026.11.2](https://github.com/make-all/tuya-local/releases/tag/2026.11.2)
 
-The coexistence test loads an unmodified Tuya Local switch and a companion entry in one Home Assistant instance. It checks the switch state, device and entity IDs, upstream config and options, cache invalidation, protocol rotation, and unload behavior. All 83 extension tests and 119 selected upstream tests passed on each listed Home Assistant version. The extension suite measured 91% line coverage on 2026.11.3. A separate TinyTuya wire suite passed 49 tests at the corresponding library commit.
+The coexistence test loads an unmodified Tuya Local switch and a companion entry in one Home Assistant instance. It checks the switch state, device and entity IDs, upstream config and options, cache invalidation, protocol rotation, and unload behavior. All 102 extension tests and 119 selected upstream tests passed on each listed Home Assistant version. The extension suite measured 91% line coverage on 2026.11.3. A separate TinyTuya wire suite passed 49 tests at the corresponding library commit.
 
 ## Runtime checks
 
