@@ -28,6 +28,7 @@ dev = [
   {include-group = "tooling"},
   "pytest-homeassistant==2026.11.3",
   "tinytuya==1.21.2",
+  "tuya-device-sharing-sdk==0.2.15",
 ]
 
 [tool.pytest.ini_options]

@@ -19,6 +19,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import ENTRY_MINOR_VERSION, ENTRY_VERSION, runtime_for
+from .cloud_setup import CloudDevice, SmartLifeError, SmartLifeSetup
 from .compat import async_incompatibility, import_seed, importable_entries, ownership
 from .const import (
     DEFAULT_CONNECTION_TIMEOUT,
@@ -167,6 +168,10 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
         self._connection_result = "untested"
         self._suggestions: tuple[str, ...] = ()
         self._initial_report: InitialReport | None = None
+        self._smartlife = SmartLifeSetup()
+        self._smartlife_challenge: tuple[str, str] | None = None
+        self._cloud_devices: dict[str, CloudDevice] = {}
+        self._cloud_selected = False
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -175,7 +180,94 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
         if await async_incompatibility(self.hass):
             return self.async_abort(reason="upstream_compatibility")
         return self.async_show_menu(
-            step_id="user", menu_options=["add_sleeping", "extend_existing"]
+            step_id="user",
+            menu_options=["smartlife", "add_sleeping", "extend_existing"],
+        )
+
+    def _smartlife_form(self, error: str | None = None) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="smartlife",
+            data_schema=vol.Schema({vol.Required("user_code"): _PASSWORD}),
+            errors={"base": error} if error else {},
+        )
+
+    async def async_step_smartlife(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Start a one-time Smart Life authorization."""
+        if user_input is None:
+            return self._smartlife_form()
+        user_code = user_input["user_code"].strip()
+        try:
+            token = await self.hass.async_add_executor_job(
+                self._smartlife.request_code, user_code
+            )
+        except SmartLifeError as error:
+            return self._smartlife_form(str(error))
+        self._smartlife_challenge = user_code, token
+        return await self.async_step_smartlife_scan()
+
+    async def async_step_smartlife_scan(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Exchange QR authorization and discard the challenge after use."""
+        challenge = self._smartlife_challenge
+        if challenge is None:
+            return self._smartlife_form()
+        if user_input is None:
+            return self.async_show_form(
+                step_id="smartlife_scan",
+                data_schema=vol.Schema(
+                    {
+                        vol.Optional("qr_code"): selector.QrCodeSelector(
+                            selector.QrCodeSelectorConfig(
+                                data=f"tuyaSmart--qrLogin?token={challenge[1]}",
+                                scale=5,
+                                error_correction_level=selector.QrErrorCorrectionLevel.QUARTILE,
+                            )
+                        )
+                    }
+                ),
+            )
+        self._smartlife_challenge = None
+        try:
+            devices = await self.hass.async_add_executor_job(
+                self._smartlife.devices, *challenge
+            )
+        except SmartLifeError as error:
+            return self._smartlife_form(str(error))
+        if not devices:
+            return self.async_abort(reason="cloud_no_devices")
+        self._cloud_devices = {device.device_id: device for device in devices}
+        return await self.async_step_smartlife_device()
+
+    async def async_step_smartlife_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Copy only the chosen device's local credentials into the draft."""
+        if user_input is not None:
+            device = self._cloud_devices[user_input["cloud_device"]]
+            self._cloud_devices.clear()
+            self._cloud_selected = True
+            self._draft = {
+                "name": device.name,
+                "device_id": device.device_id,
+                "local_key": device.local_key,
+                "product_id": device.product_id,
+            }
+            return await self.async_step_connection()
+        return self.async_show_form(
+            step_id="smartlife_device",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("cloud_device"): vol.In(
+                        {
+                            device_id: f"{device.name} ({device_id[-8:]})"
+                            for device_id, device in self._cloud_devices.items()
+                        }
+                    )
+                }
+            ),
         )
 
     async def async_step_add_sleeping(
@@ -223,7 +315,7 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
             proposed = {**self._draft, **user_input}
             if not user_input.get("local_key") and "local_key" in self._draft:
                 proposed["local_key"] = self._draft["local_key"]
-            proposed["product_id"] = user_input.get("product_id") or None
+            proposed["product_id"] = proposed.get("product_id") or None
             name = proposed["name"].strip()
             try:
                 if not 1 <= len(name) <= 100:
@@ -251,8 +343,20 @@ class ExtendedFlow(ConfigFlow, domain=DOMAIN):
             data_schema=_connection_schema(
                 self._draft,
                 saved=bool(self._draft.get("local_key")),
-                immutable=self._reconfigure is not None or self._origin is not None,
+                immutable=(
+                    self._reconfigure is not None
+                    or self._origin is not None
+                    or self._cloud_selected
+                ),
             ),
+            description_placeholders={
+                "cloud_note": (
+                    "The Device ID and local key were supplied by Smart Life. "
+                    "Enter the device's local address and choose its protocol."
+                    if self._cloud_selected
+                    else ""
+                )
+            },
             errors=errors,
         )
 

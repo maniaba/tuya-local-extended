@@ -38,7 +38,11 @@ async def continue_flow(hass, result, **data):
 
 async def go_to_mapping(hass):
     result = await start(hass)
-    assert set(result["menu_options"]) == {"add_sleeping", "extend_existing"}
+    assert set(result["menu_options"]) == {
+        "smartlife",
+        "add_sleeping",
+        "extend_existing",
+    }
     result = await continue_flow(hass, result, next_step_id="add_sleeping")
     result = await continue_flow(hass, result, **DEVICE)
     assert result["step_id"] == "profile"
