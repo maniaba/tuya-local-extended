@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.3
 
-- Read a sleeping device's local DPS during setup. Use the captured values in the manual mapping form or copy a sanitized prompt for mapping help.
+- Choose **Read datapoints from device** during setup to try local reads for up to 60 seconds while the sensor wakes.
+- Use captured DPS IDs and values in **Manual DPS mapping**. The form filters the choices by compatible data types and accepts manual IDs. Confirm each role and scale against the actual readings.
+- Copy **Prompt for mapping help** with the sanitized response, the exact mapping fields, and space for readings from the sensor display or app. The locally generated prompt excludes the local key, Device ID, and IP address.
+
+Existing device configurations carry over from alpha.2. Smart Life QR setup is still available for importing the device ID and local key. The new mapping flow has been tested with simulated responses and awaits a physical sensor test.
 
 ## 0.1.0-alpha.2
 
