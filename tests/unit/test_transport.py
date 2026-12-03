@@ -56,6 +56,7 @@ class Peer:
         failure: OSError | None = None,
         disconnected: bool = False,
         device22: bool = False,
+        status_retcode: int = 0,
     ) -> None:
         self.version = version
         self.values = values
@@ -65,6 +66,7 @@ class Peer:
         self.failure = failure
         self.disconnected = disconnected
         self.device22 = device22
+        self.status_retcode = status_retcode
         self.key = _KEY.encode()
         self.client_nonce = b""
         self.device_nonce = b"pytestfake-nonce"
@@ -157,17 +159,24 @@ class Peer:
             if self.ack:
                 self.buffer += self._reply(request.seqno, cmd, b"")
                 cmd = tinytuya.STATUS
-            report = self._reply(request.seqno, cmd, json.dumps(status).encode())
+            report = self._reply(
+                request.seqno,
+                cmd,
+                json.dumps(status).encode(),
+                retcode=self.status_retcode,
+            )
             if self.corrupt:
                 report = report[:-5] + bytes((report[-5] ^ 1,)) + report[-4:]
             self.buffer += report
 
-    def _reply(self, sequence: int, command: int, payload: bytes) -> bytes:
+    def _reply(
+        self, sequence: int, command: int, payload: bytes, *, retcode: int = 0
+    ) -> bytes:
         if self.version == "3.5":
             message = tinytuya.TuyaMessage(
                 sequence,
                 command,
-                0,
+                retcode,
                 payload,
                 0,
                 True,
@@ -182,7 +191,7 @@ class Peer:
             sequence,
             command,
             None,
-            b"\0\0\0\0" + payload,
+            retcode.to_bytes(4, "big") + payload,
             0,
             True,
             tinytuya.PREFIX_55AA_VALUE,
@@ -279,6 +288,20 @@ def test_authenticated_session_without_measurement(
     assert result.authenticated and result.error is Error.NO_DPS
     assert result.values == {} and result.protocol == "3.4"
     assert peer.closed
+
+
+@pytest.mark.parametrize("version", ["3.4", "3.5"])
+def test_rejected_query_in_verified_session_supplies_no_dps(
+    monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
+    peer = Peer(version, values={"1": 19}, status_retcode=1)
+    _attach(monkeypatch, peer)
+
+    result = probe(replace(_SETTINGS, protocol=version), _HOST)
+
+    assert result.authenticated and result.error is Error.NO_DPS
+    assert result.values == {} and result.protocol == version
+    assert peer.connected == 1 and peer.closed
 
 
 def test_socket_disconnect_does_not_renew_contact(

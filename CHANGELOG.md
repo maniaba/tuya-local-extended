@@ -4,6 +4,7 @@
 
 - Bundle a selectable TH05 Wi-Fi profile and suggest it when a verified response fits its temperature, humidity, and battery status mapping.
 - Make the DPS mapping prompt return tentative field values and a verification step even when display readings are missing.
+- Keep fresh measurements visible through missed probes and transient protocol errors when **Keep measurements during sleep** is enabled. Rejected status requests on a verified session leave the last measurement time unchanged.
 
 ## 0.1.0-alpha.3
 

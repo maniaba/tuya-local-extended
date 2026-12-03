@@ -81,23 +81,25 @@ def test_lifecycle_partial_updates_and_recovery():
 
 
 @pytest.mark.parametrize(
-    ("error", "expected"),
+    ("error", "expected", "visible"),
     [
-        ("authentication", State.AUTHENTICATION_ERROR),
-        ("protocol", State.UNSUPPORTED_PROTOCOL),
-        ("key_or_protocol", State.UNSUPPORTED_PROTOCOL),
+        ("authentication", State.AUTHENTICATION_ERROR, {}),
+        ("protocol", State.UNSUPPORTED_PROTOCOL, {Kind.TEMPERATURE: 1.1}),
+        ("key_or_protocol", State.UNSUPPORTED_PROTOCOL, {Kind.TEMPERATURE: 1.1}),
     ],
 )
-def test_hard_error_hides_but_does_not_destroy_cache(error, expected):
+def test_connection_error_and_measurement_visibility(error, expected, visible):
     state = DeviceState(settings())
     state.success({"1": 11}, "3.4", "192.0.2.8", NOW, 0)
     state.failed(error, 1)
     assert state.state is expected
-    assert state.visible(1) == {}
+    assert state.visible(1) == visible
     assert state.cache.readings[Kind.TEMPERATURE].value == 1.1
     assert state.cache.last_report == NOW
     state.failed("timeout", 2)
     assert state.state is expected and state.last_error == error
+    assert state.visible(299) == visible
+    assert state.visible(300) == {}
     assert state.success({"1": 12}, "3.4", "192.0.2.8", NOW, 3)
     assert state.state is State.AWAKE
 

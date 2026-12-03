@@ -47,7 +47,7 @@ When **Allow saving without a verified local measurement** is on, choose **Set u
 | Local connection timeout | 3 seconds | 0.5–10 seconds for one probe. |
 | Minimum retry interval | 5 seconds | 3–600 seconds. Also limits discovery-triggered attempts. |
 | Maximum retry delay | 60 seconds | At least the minimum and at most 3600 seconds. |
-| Keep measurements during sleep | On | Preserve individually fresh values after expected connection failures. |
+| Keep measurements during sleep | On | Preserve individually fresh values after missed or rejected probes, including ambiguous protocol errors. Confirmed authentication failures make the entities unavailable immediately. |
 | Restore after restart | On | Persist verified values and their original timestamps. |
 | Discovery hints | On | Accept limited broadcasts where supported. Manual address polling remains available. |
 | Allow offline setup | On | Allow explicit registration before a successful connection. |

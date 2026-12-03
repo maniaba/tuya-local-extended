@@ -101,9 +101,10 @@ class DeviceState:
         if self.state in (
             State.DISABLED,
             State.OWNERSHIP_CONFLICT,
-            *_HARD_ERRORS.values(),
+            State.AUTHENTICATION_ERROR,
         ):
             return {}
+        # Protocol errors can be transient. Cached readings keep their own age.
         if not self.settings.preserve_last_state and not self.last_probe_reported:
             return {}
         return self.cache.visible(monotonic, self.settings.sleep_timeout)
