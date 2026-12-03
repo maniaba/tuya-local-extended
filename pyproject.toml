@@ -14,7 +14,7 @@ Issues = "https://github.com/maniaba/tuya-local-extended/issues"
 metadata = [
   "awesomeversion==25.8.0",
   "packaging==26.4",
-  "PyYAML==6.0.3",
+  "PyYAML==6.0.4",
 ]
 tooling = [
   {include-group = "metadata"},
