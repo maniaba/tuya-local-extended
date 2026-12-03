@@ -153,6 +153,64 @@ async def test_timer_expires_partial_updates_and_recovers_without_discovery(
     assert entry.runtime_data.status.state is State.AWAKE
 
 
+@pytest.mark.parametrize(
+    ("failed_probe", "expected_state"),
+    [
+        (
+            ProbeResult(protocol="3.4", error=Error.NO_DPS, authenticated=True),
+            State.SLEEPING,
+        ),
+        (ProbeResult(error=Error.PROTOCOL), State.UNSUPPORTED_PROTOCOL),
+    ],
+)
+async def test_probe_errors_leave_readings_available_for_the_full_hour(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_transport: AsyncMock,
+    failed_probe: ProbeResult,
+    expected_state: State,
+) -> None:
+    real_time = hass.loop.time
+    offset = 0.0
+    monkeypatch.setattr(hass.loop, "time", lambda: real_time() + offset)
+    mock_transport.return_value = report(**{"1": 228, "2": 45})
+    entry = make_entry(hass, sleep_timeout=3600)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    status = entry.runtime_data.status
+    first_report = status.cache.last_report
+    assert first_report is not None
+
+    mock_transport.return_value = failed_probe
+    offset = 601
+    await settle(hass)
+    assert status.state is expected_state
+    assert status.last_error == failed_probe.error
+    assert status.cache.last_report == first_report
+    assert status.cache.protocol == "3.4"
+
+    offset = 3599
+    await settle(hass)
+    assert float(sensor_state(hass, TEMP)) == 22.8
+    assert float(sensor_state(hass, HUMIDITY)) == 45
+    probes = mock_transport.await_count
+
+    offset = 3601
+    await settle(hass)
+    assert sensor_state(hass, TEMP) == STATE_UNAVAILABLE
+    assert sensor_state(hass, HUMIDITY) == STATE_UNAVAILABLE
+    assert mock_transport.await_count == probes
+    assert status.cache.last_report == first_report
+
+    mock_transport.return_value = report(**{"1": 231})
+    offset = 4201
+    await settle(hass)
+    assert float(sensor_state(hass, TEMP)) == 23.1
+    assert sensor_state(hass, HUMIDITY) == STATE_UNAVAILABLE
+    assert status.state is State.AWAKE and status.last_error is None
+    assert status.cache.last_report != first_report
+
+
 async def test_reload_restores_sleeping_state_and_preserves_entity_identity(
     hass: HomeAssistant, mock_transport: AsyncMock
 ) -> None:

@@ -193,11 +193,13 @@ class _BoundedDevice(tinytuya.Device):
             expected_query_reply = (
                 self.dev_type == "device22" and message.cmd == tinytuya.CONTROL_NEW
             )
-            if (
-                message.cmd not in _STATUS_COMMANDS and not expected_query_reply
-            ) or message.retcode != 0:
+            if message.cmd not in _STATUS_COMMANDS and not expected_query_reply:
                 self.failure = Error.PROTOCOL
                 raise tinytuya.DecodeError("Unexpected status response")
+            if message.retcode != 0:
+                # A rejected query from a verified session supplied no measurements.
+                self.failure = Error.NO_DPS if self.session_verified else Error.PROTOCOL
+                raise tinytuya.DecodeError("Status query rejected")
         return message
 
     def _decode_payload(self, payload: bytes) -> Any:
@@ -288,22 +290,21 @@ async def _resolve_host(hass: HomeAssistant, host: str) -> str:
 def _status_result(
     device: _BoundedDevice, settings: Settings, response: object
 ) -> ProbeResult:
+    error = None
     if isinstance(response, dict) and "Err" in response:
         error = device.failure or _ERRORS.get(str(response["Err"]), Error.TRANSPORT)
-        if device.session_verified and error in (Error.UNREACHABLE, Error.TIMEOUT):
-            return ProbeResult(
-                protocol=settings.protocol, error=Error.NO_DPS, authenticated=True
-            )
-        return ProbeResult(error=error)
-    if device.failure is not None and response is None:
-        if device.session_verified and device.failure in (
+    elif response is None:
+        error = device.failure
+    if error is not None:
+        if device.session_verified and error in (
             Error.UNREACHABLE,
             Error.TIMEOUT,
+            Error.NO_DPS,
         ):
             return ProbeResult(
                 protocol=settings.protocol, error=Error.NO_DPS, authenticated=True
             )
-        return ProbeResult(error=device.failure)
+        return ProbeResult(error=error)
     if isinstance(response, dict):
         if "invalid_json" in response:
             return ProbeResult(error=Error.PROTOCOL)
