@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add optional Smart Life QR setup to retrieve device IDs, local keys, and product IDs. Sensor communication remains local.
+
 ## 0.1.0-alpha.1
 
 Initial prerelease for battery-powered Tuya Wi-Fi temperature and humidity sensors with a reachable local TCP interface during their wake window. It adds a companion config entry, offline setup, read-only DPS mappings, timestamped state retention, and bounded reconnection. Standard devices remain with their existing Tuya Local entries.

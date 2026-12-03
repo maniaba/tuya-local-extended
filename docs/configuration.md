@@ -2,6 +2,15 @@
 
 From **Settings → Devices & services → Add Integration → Tuya Local Extended**, choose **Add new sleeping device**. Enter its local key using the password field. Use the device's current IPv4 address, a DHCP reservation, or a hostname that reliably resolves to an IPv4 address from Home Assistant. Select protocol **3.3**, **3.4** or **3.5** based on observed behavior. The alpha keeps the selected protocol through sleep.
 
+## Smart Life cloud-assisted setup
+
+1. Choose **Smart Life cloud-assisted device setup** in the integration menu. In Smart Life or Tuya Smart, find **Me → Settings → Account and Security → User Code**. Enter it exactly as shown.
+2. Scan the QR code from inside the app, confirm authorization there, and submit the Home Assistant form.
+3. Select the standalone sensor. The integration imports its name, Device ID, local key, and product ID when available. The local key is used without displaying it. Sleeping devices can appear even when offline.
+4. Enter the sensor's local IPv4 address or hostname, choose its Tuya protocol, and continue to the profile or manual mapping. Check your router's DHCP leases for the local address.
+
+Home Assistant needs internet access during this optional setup. The flow discards the QR challenge and account tokens after listing the devices. It does not save a cloud account, start a cloud subscription, or contact Smart Life during routine measurement collection. The setup uses the [Tuya Device Sharing SDK](https://github.com/tuya/tuya-device-sharing-sdk). If you already have the device ID and local key, choose **Add new sleeping device** for the manual flow.
+
 ## Example mapping
 
 Suppose a local probe returns temperature DPS 12 with raw value `-56`, humidity DPS 15 with raw value `487` and battery status DPS 19 with raw value `middle`. The following mapping is illustrative and has no hardware attribution.

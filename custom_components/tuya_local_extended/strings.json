@@ -5,7 +5,8 @@
         "title": "Register a sleeping device",
         "menu_options": {
           "add_sleeping": "Add new sleeping device",
-          "extend_existing": "Transfer existing Tuya Local device"
+          "extend_existing": "Transfer existing Tuya Local device",
+          "smartlife": "Smart Life cloud-assisted device setup"
         }
       },
       "extend_existing": {
@@ -17,7 +18,7 @@
       },
       "connection": {
         "title": "Local connection",
-        "description": "Enter the device connection details. When editing, leave the local key empty to keep the saved key.",
+        "description": "Enter the device connection details. When editing, leave the local key empty to keep the saved key.\n\n{cloud_note}",
         "data": {
           "name": "Device name",
           "device_id": "Tuya device ID",
@@ -79,6 +80,27 @@
         "data": {
           "action": "Continue"
         }
+      },
+      "smartlife": {
+        "title": "Connect to Smart Life",
+        "description": "In Smart Life or Tuya Smart, open Me → Settings → Account and Security. Copy the case-sensitive User Code. Cloud access is used only to find the device and retrieve its local key.",
+        "data": {
+          "user_code": "Smart Life User Code"
+        }
+      },
+      "smartlife_scan": {
+        "title": "Scan the Smart Life QR code",
+        "description": "Scan the QR code using the Smart Life or Tuya Smart app and confirm access in the app. Then select Submit here.",
+        "data": {
+          "qr_code": "Smart Life authorization QR code"
+        }
+      },
+      "smartlife_device": {
+        "title": "Choose a Smart Life device",
+        "description": "Select a standalone device to use its Device ID and local key. Sleeping devices may be listed as offline.",
+        "data": {
+          "cloud_device": "Device"
+        }
       }
     },
     "abort": {
@@ -86,7 +108,8 @@
       "already_in_progress": "A setup flow for this device is already in progress.",
       "no_importable_entries": "Disable the existing standalone Tuya Local entry and wait for it to unload, then start the transfer again.",
       "ownership_conflict": "A Tuya Local entry still owns the device or the gateway. Disable and unload it before using the companion.",
-      "upstream_compatibility": "The installed Tuya Local version or communication library has not been validated for coexistence."
+      "upstream_compatibility": "The installed Tuya Local version or communication library has not been validated for coexistence.",
+      "cloud_no_devices": "Smart Life returned no standalone devices with a usable local key."
     },
     "error": {
       "invalid_name": "Enter a name with 1 to 100 characters.",
@@ -108,7 +131,10 @@
       "no_dps": "The local response did not provide any DPS.",
       "profile_mismatch": "The response did not provide valid values for every selected datapoint.",
       "device_busy": "Another connection test or config entry is using this device.",
-      "transport": "The local connection failed. Check the address and try again during a wake window."
+      "transport": "The local connection failed. Check the address and try again during a wake window.",
+      "cloud_user_code": "The user code was rejected. Check the case-sensitive code in the Smart Life app.",
+      "cloud_login_failed": "Authorization failed or the QR code expired. Enter your user code again to get a new QR code.",
+      "cloud_unavailable": "Smart Life could not be reached or returned an unexpected response. Try again or use manual setup."
     }
   },
   "options": {
