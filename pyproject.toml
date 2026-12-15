@@ -22,7 +22,7 @@ tooling = [
   "pytest-cov==7.1.0",
   "pytest-mock==3.17.0",
   "ruff==0.17.6",
-  "types-PyYAML==6.0.12.20261122",
+  "types-PyYAML==6.0.12.20261206",
 ]
 dev = [
   {include-group = "tooling"},
