@@ -18,7 +18,7 @@ metadata = [
 ]
 tooling = [
   {include-group = "metadata"},
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "pytest-cov==7.1.0",
   "pytest-mock==3.17.0",
   "ruff==0.17.6",
